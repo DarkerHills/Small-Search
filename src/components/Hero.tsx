@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { testimonial } from '../content'
-import { HeroMap } from './HeroMap'
+import { DeliveryNetworkHero } from '../delivery-hero'
 import { NewspaperIcon, StarIcon } from './icons'
 import { Illustration } from './Illustration'
 
@@ -13,9 +13,14 @@ export function Hero() {
   return (
     <section className="relative overflow-hidden bg-page">
       <div className="relative mx-auto flex max-w-7xl flex-col lg:min-h-[757px] lg:flex-row lg:items-center">
-        <div className="relative h-[400px] overflow-hidden mask-y-from-90% sm:h-[460px] lg:absolute lg:inset-0 lg:h-auto lg:overflow-visible lg:mask-none">
-          <HeroMap />
-          <div className="absolute bottom-0 left-[calc(100%-515px)] hidden h-55.5 w-screen rounded-tl-xl bg-page lg:block" />
+        {/*
+          WebGL delivery story (see src/delivery-hero). A band under the copy on
+          phones; from lg up it fills the right of the hero out to the viewport
+          edge. The scene re-frames itself for whatever shape this box is and
+          fades into the page colour at its edges.
+        */}
+        <div className="relative h-[440px] sm:h-[500px] lg:absolute lg:inset-y-0 lg:left-[34rem] lg:right-[calc(50%-50vw)] lg:h-auto">
+          <DeliveryNetworkHero fit="fill" />
         </div>
 
         <div className="relative order-first flex flex-col gap-12 px-4 pt-12 sm:px-8 lg:order-none lg:gap-32 lg:py-12">

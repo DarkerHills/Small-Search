@@ -54,37 +54,6 @@
 }
 
 /*
- * The hero map is drawn at its design size (1005.66 x 1099.65). On small
- * screens it is scaled down and centred on the route inside its own band; from
- * lg up it sits behind the hero, anchored to the right like the design.
- */
-.hero-map {
-  --s: 0.72;
-  position: absolute;
-  width: 1005.66px;
-  height: 1099.65px;
-  left: 50%;
-  top: 50%;
-  transform-origin: 0 0;
-  transform: translate(calc(-434px * var(--s)), calc(-450px * var(--s))) scale(var(--s));
-}
-
-@media (min-width: 40rem) {
-  .hero-map {
-    --s: 0.85;
-  }
-}
-
-@media (min-width: 64rem) {
-  .hero-map {
-    left: auto;
-    right: -345.66px;
-    top: -198.62px;
-    transform: none;
-  }
-}
-
-/*
  * Early access section. The glow sits on a stage: a 520px square anchored to
  * the bottom on phones (so the bright core rises below the text), and the
  * full section from md up, as in the design. The shader itself is static;
@@ -236,41 +205,12 @@
 }
 
 /*
- * Hero load sequence: the copy rises in, the map fades up, the route draws
- * from the rider to the customer, then the pins and labels pop in. After
- * that a pulse of light runs along the route every 3.6s; the rider pin pings
- * as it leaves and the customer pin pings as it arrives.
+ * Hero load sequence: the copy rises in. The delivery animation beside it is
+ * WebGL with its own timeline (src/delivery-hero).
  */
 @layer components {
   .hero-in {
     animation: rise-in var(--reveal-duration) var(--reveal-ease) var(--d, 0s) both;
-  }
-
-  .map-fade {
-    animation: map-fade 0.9s ease-out var(--d, 0s) both;
-  }
-
-  .map-pop {
-    animation: map-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0s) both;
-  }
-
-  .route-draw {
-    stroke-dasharray: 1;
-    animation: route-draw 1.3s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
-  }
-
-  .route-flow {
-    stroke-dasharray: 0.1 1.2;
-    stroke-dashoffset: 0.1;
-    opacity: 0;
-    animation: route-flow 3.6s cubic-bezier(0.45, 0, 0.55, 1) 2.1s infinite;
-  }
-
-  .map-ping {
-    transform-box: fill-box;
-    transform-origin: center;
-    opacity: 0;
-    animation: map-ping 3.6s cubic-bezier(0, 0, 0.2, 1) var(--d, 0s) infinite;
   }
 
   .hero-button {
@@ -300,16 +240,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-in,
-    .map-fade,
-    .map-pop,
-    .route-draw {
+    .hero-in {
       animation: none;
-    }
-
-    .route-flow,
-    .map-ping {
-      display: none;
     }
 
     .hero-button,
@@ -328,53 +260,6 @@
   from {
     opacity: 0.2;
     translate: 0 var(--reveal-distance);
-  }
-}
-
-@keyframes map-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes map-pop {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-
-@keyframes route-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-@keyframes route-flow {
-  0% {
-    stroke-dashoffset: 0.1;
-    opacity: 0;
-  }
-  8%,
-  62% {
-    opacity: 1;
-  }
-  70%,
-  100% {
-    stroke-dashoffset: -1;
-    opacity: 0;
-  }
-}
-
-@keyframes map-ping {
-  0% {
-    opacity: 0.7;
-    scale: 1;
-  }
-  35%,
-  100% {
-    opacity: 0;
-    scale: 2.8;
   }
 }
 
