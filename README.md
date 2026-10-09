@@ -128,3 +128,21 @@ responds when it arrives. It loops every 18 seconds.
 - **Inspecting a moment:** in `npm run dev`, add `#networkTime=13` to the URL to
   freeze the loop at 13 seconds; change the number to scrub without reloading
   (development only).
+
+## Courier animation
+
+The Couriers card in the feature tour ("Find a delivery company in seconds.")
+shows a WebGL scene (Three.js with React Three Fiber): a magnifying glass finds
+four couriers around it, a badge verifies each one, and a pulse runs out to
+them. It loops every 7 seconds and only plays while the card is shown and on
+screen, starting from the top each time it comes back.
+
+- **Entry point:** `src/components/CourierDiscoveryAnimation.tsx` loads the
+  scene only as the tour nears the screen. People who prefer reduced motion see
+  a still of the verified couriers. Without WebGL 2 the card keeps its static
+  icon.
+- **The timeline and every beat's timing:** `src/components/courier-discovery/timeline.ts`
+- **Courier positions, colours and framing:** `src/components/courier-discovery/layout.ts`
+- **The 3D models (glass, motorcycle and rider, badge):** `src/components/courier-discovery/geometry.ts`
+- **Inspecting a moment:** in `npm run dev`, add `#courierTime=4.8` to the URL
+  to hold the loop at 4.8 seconds (development only).

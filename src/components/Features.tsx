@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type SVGProps } from 'react'
+import { CourierDiscoveryAnimation } from './CourierDiscoveryAnimation'
 import { ChartIcon, PinIcon, RouteIcon, SearchIcon } from './icons'
 import { Illustration } from './Illustration'
 
@@ -10,6 +11,8 @@ type Feature = {
   /** Main image, checked so an icon can stand in until it is added. */
   image: string
   art: ReactNode
+  /** Animated visual, shown in place of the still one while the feature is current. */
+  Animation?: ComponentType<{ active: boolean; fallback: ReactNode }>
   /** Brand colors (as "r g b") for the backdrop gradient and visual glow. */
   glow: [string, string, string?]
 }
@@ -33,6 +36,7 @@ const features: Feature[] = [
         className="size-full object-cover contrast-[1.24] saturate-200"
       />
     ),
+    Animation: CourierDiscoveryAnimation,
     glow: [GREEN, NAVY],
   },
   {
@@ -223,19 +227,20 @@ export function FeatureTour() {
 
 function FeatureVisual({ feature, shown }: { feature: Feature; shown: boolean }) {
   const available = useImageAvailable(feature.image)
+  const still = available ? (
+    <div className="grid size-40 place-items-center sm:size-60">{feature.art}</div>
+  ) : (
+    <div className="grid size-24 place-items-center rounded-full bg-fg/5 text-brand outline-1 -outline-offset-1 outline-fg/10 sm:size-32">
+      <feature.Icon className="size-10 sm:size-12" />
+    </div>
+  )
   return (
     <div
       aria-hidden="true"
       className={`tour-fade feature-visual col-start-1 row-start-1 grid place-items-center ${shown ? '' : 'tour-hidden'}`}
       style={{ '--accent': feature.glow[0] } as CSSProperties}
     >
-      {available ? (
-        <div className="grid size-40 place-items-center sm:size-60">{feature.art}</div>
-      ) : (
-        <div className="grid size-24 place-items-center rounded-full bg-fg/5 text-brand outline-1 -outline-offset-1 outline-fg/10 sm:size-32">
-          <feature.Icon className="size-10 sm:size-12" />
-        </div>
-      )}
+      {feature.Animation ? <feature.Animation active={shown} fallback={still} /> : still}
     </div>
   )
 }
