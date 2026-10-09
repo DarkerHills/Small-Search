@@ -32,14 +32,15 @@ export function buildRouteGeometry(layout: Layout) {
   const routeIndex: number[] = []
   const width: number[] = []
   const kind: number[] = []
+  const key: number[] = []
   const index: number[] = []
   const p = new Vector3()
   const t = new Vector3()
 
   for (const route of layout.routes) {
     const steps = Math.max(24, Math.ceil(route.length / 0.04))
-    const w =
-      route.kind === 'link' ? (route.tier === 0 ? 1.25 : 1) : route.tier === 0 ? 2 : route.tier === 1 ? 1.4 : 1.2
+    // Line widths in CSS pixels: the vendor-partner-customer lines lead.
+    const w = route.key ? (route.kind === 'link' ? 2.3 : 2.7) : route.kind === 'link' ? 0.95 : route.tier === 1 ? 1.3 : 1.1
     for (let i = 0; i <= steps; i++) {
       const u = i / steps
       route.curve.getPointAt(u, p)
@@ -52,6 +53,7 @@ export function buildRouteGeometry(layout: Layout) {
         routeIndex.push(route.index)
         width.push(w)
         kind.push(route.kind === 'link' ? 1 : 0)
+        key.push(route.key ? 1 : 0)
       }
       if (i < steps) {
         const a = position.length / 3 - 2
@@ -69,6 +71,7 @@ export function buildRouteGeometry(layout: Layout) {
   geometry.setAttribute('aRoute', new Float32BufferAttribute(routeIndex, 1))
   geometry.setAttribute('aWidth', new Float32BufferAttribute(width, 1))
   geometry.setAttribute('aKind', new Float32BufferAttribute(kind, 1))
+  geometry.setAttribute('aKey', new Float32BufferAttribute(key, 1))
   geometry.setIndex(index)
   // The ribbon is widened in the vertex shader, so give culling a generous box.
   geometry.computeBoundingSphere()

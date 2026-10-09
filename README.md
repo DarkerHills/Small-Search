@@ -113,12 +113,17 @@ fills whatever box it is given:
 The "Small Search helps you move smarter" section shows a WebGL scene (Three.js
 with React Three Fiber): separate vendors, a logistics partner and customers
 connect into one network, a rider carries a parcel across it, and the network
-responds when it arrives. It loops every 12 seconds.
+responds when it arrives. It loops every 18 seconds.
 
 - **Entry point:** `src/components/SmallSearchNetworkAnimation.tsx` loads the
   scene only as the section nears the screen. People who prefer reduced motion
   see a still of the finished network. Without WebGL 2 a static SVG stands in.
-- **The city, routes and story timing:** `src/components/network/data.ts`
+- **The city, routes and story timing:** `src/components/network/data.ts`. The
+  story is scheduled on a 12-second clock and `TEMPO` sets how much slower it
+  plays (1.5 gives the 18-second loop). Routes marked `key` (the lines between
+  the vendor, its logistics partner and the customer) are drawn thicker and
+  brighter than the rest.
 - **The timeline everything follows:** `src/components/network/timeline.ts`
-- **Inspecting a moment:** in `npm run dev`, add `?networkTime=8.6` to the URL to
-  freeze the loop at 8.6 seconds (development only).
+- **Inspecting a moment:** in `npm run dev`, add `#networkTime=13` to the URL to
+  freeze the loop at 13 seconds; change the number to scrub without reloading
+  (development only).

@@ -24,7 +24,7 @@ export function About() {
             </p>
           </div>
           <SmallSearchNetworkAnimation
-            className="reveal aspect-[4/3] rounded-xl outline-1 -outline-offset-1 outline-fg/10 sm:aspect-video lg:aspect-[21/9]"
+            className="reveal aspect-[4/3] sm:aspect-video lg:aspect-[21/9]"
             style={{ '--i': 2 } as CSSProperties}
           />
         </div>

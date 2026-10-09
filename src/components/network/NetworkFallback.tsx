@@ -68,14 +68,14 @@ export default function NetworkFallback() {
       <g mask="url(#network-fallback-mask)" fill="none" strokeLinecap="round">
         {paths.map((p, i) =>
           p.kind === 'link' ? (
-            <path key={i} d={p.d} stroke={palette.mint} strokeOpacity={p.tier === 0 ? 0.55 : 0.3} strokeWidth="1.3" />
+            <path key={i} d={p.d} stroke={palette.mint} strokeOpacity={p.key ? 0.9 : 0.25} strokeWidth={p.key ? 2.4 : 1} />
           ) : (
             <path
               key={i}
               d={p.d}
-              stroke={palette.teal}
-              strokeOpacity={p.tier === 0 ? 0.9 : p.tier === 1 ? 0.55 : 0.3}
-              strokeWidth={p.tier === 0 ? 2 : 1.4}
+              stroke={p.key ? palette.mint : palette.teal}
+              strokeOpacity={p.key ? 1 : p.tier === 1 ? 0.45 : 0.25}
+              strokeWidth={p.key ? 2.8 : 1.3}
             />
           ),
         )}

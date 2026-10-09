@@ -7,11 +7,14 @@
  * customer (C1), and the whole network answers when it arrives.
  */
 
-/** Length of one loop of the animation, in seconds. */
+/** Length of one loop of the story, in story seconds: every time below is on this clock. */
 export const PERIOD = 12
+/** How much slower than story time the animation plays: 1.5 makes one loop last 18 s. */
+export const TEMPO = 1.5
 
 export const palette = {
-  background: '#080A0B',
+  /** The page colour (--color-page), so the scene melts into the section around it. */
+  background: '#171717',
   teal: '#0C9F83',
   mint: '#75DCC3',
   charcoal: '#1A2021',
@@ -44,6 +47,8 @@ export type RouteSpec = {
   kind: 'road' | 'link'
   /** 0 = part of the story, 1 = the wider ecosystem, 2 = runs off into the dark. */
   tier: 0 | 1 | 2
+  /** A line between the vendor, its logistics partner and the customer: drawn thicker and brighter than the rest. */
+  key?: boolean
   /** Draw-on start and duration in seconds. */
   draw: [number, number]
   /** Waypoints (x, z) for roads. */
@@ -76,25 +81,25 @@ export const nodes: NodeSpec[] = [
 
 export const routes: RouteSpec[] = [
   // The first connection: the vendor reaches its logistics partner.
-  { from: 'V1', to: 'L', kind: 'link', tier: 0, draw: [2.1, 0.75], lift: 0.85 },
+  { from: 'V1', to: 'L', kind: 'link', tier: 0, key: true, draw: [2.1, 0.75], lift: 0.85 },
   // The partner's roads branch out.
-  { from: 'L', to: 'R2', kind: 'road', tier: 0, draw: [2.95, 0.45], via: [[-2.0, -1.35]] },
-  { from: 'L', to: 'R3', kind: 'road', tier: 0, draw: [2.95, 0.4], via: [[-0.3, -0.75]] },
+  { from: 'L', to: 'R2', kind: 'road', tier: 1, draw: [2.95, 0.45], via: [[-2.0, -1.35]] },
+  { from: 'L', to: 'R3', kind: 'road', tier: 1, draw: [2.95, 0.4], via: [[-0.3, -0.75]] },
   { from: 'L', to: 'V3', kind: 'road', tier: 1, draw: [3.1, 0.6], via: [[0.6, -2.5]] },
   // The delivery route: V1 → J1 → J2 → C1.
-  { from: 'V1', to: 'J1', kind: 'road', tier: 0, draw: [3.05, 0.55], via: [[-3.6, 1.55]] },
-  { from: 'R2', to: 'V1', kind: 'road', tier: 0, draw: [3.4, 0.45], via: [[-4.1, -0.1]] },
-  { from: 'R3', to: 'J2', kind: 'road', tier: 0, draw: [3.35, 0.45], via: [[0.8, 0.7]] },
+  { from: 'V1', to: 'J1', kind: 'road', tier: 0, key: true, draw: [3.05, 0.55], via: [[-3.6, 1.55]] },
+  { from: 'R2', to: 'V1', kind: 'road', tier: 1, draw: [3.4, 0.45], via: [[-4.1, -0.1]] },
+  { from: 'R3', to: 'J2', kind: 'road', tier: 1, draw: [3.35, 0.45], via: [[0.8, 0.7]] },
   { from: 'R3', to: 'R1', kind: 'road', tier: 1, draw: [3.45, 0.5], via: [[1.6, -0.6]] },
   { from: 'R2', to: 'V2', kind: 'road', tier: 1, draw: [3.5, 0.55], via: [[-4.5, -1.7]] },
-  { from: 'J1', to: 'J2', kind: 'road', tier: 0, draw: [3.6, 0.6], via: [[-0.6, 2.25]] },
+  { from: 'J1', to: 'J2', kind: 'road', tier: 0, key: true, draw: [3.6, 0.6], via: [[-0.6, 2.25]] },
   { from: 'R1', to: 'C2', kind: 'road', tier: 1, draw: [3.95, 0.55], via: [[4.3, -1.3]] },
   { from: 'J1', to: 'C3', kind: 'road', tier: 1, draw: [3.75, 0.5], via: [[-1.9, 2.7]] },
   { from: 'R1', to: 'L2', kind: 'road', tier: 1, draw: [4.0, 0.55], via: [[4.0, -2.4]] },
-  { from: 'J2', to: 'C1', kind: 'road', tier: 0, draw: [4.15, 0.6], via: [[2.9, 1.95]] },
+  { from: 'J2', to: 'C1', kind: 'road', tier: 0, key: true, draw: [4.15, 0.6], via: [[2.9, 1.95]] },
   { from: 'J2', to: 'C4', kind: 'road', tier: 1, draw: [4.25, 0.5], via: [[2.3, 2.6]] },
   // The customer is kept in the loop, and a second partner serves another vendor.
-  { from: 'L', to: 'C1', kind: 'link', tier: 0, draw: [4.3, 0.7], lift: 0.95 },
+  { from: 'L', to: 'C1', kind: 'link', tier: 0, key: true, draw: [4.3, 0.7], lift: 0.95 },
   { from: 'L2', to: 'V3', kind: 'link', tier: 1, draw: [4.6, 0.7], lift: 0.6 },
   // Roads that carry on past the edge of the scene: the network is bigger than what we see.
   { from: 'V3', to: 'E3', kind: 'road', tier: 2, draw: [3.85, 0.8], via: [[1.6, -4.7]] },

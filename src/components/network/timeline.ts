@@ -1,9 +1,9 @@
 import { Vector3 } from 'three'
-import { delivery, deliveryPath, PERIOD, RACK, retract, sampleLut, signals, type BuiltRoute, type Layout } from './layout'
+import { delivery, deliveryPath, PERIOD, RACK, retract, sampleLut, signals, TEMPO, type BuiltRoute, type Layout } from './layout'
 
 /*
- * The single timeline behind the whole animation. `sample(t)` turns a time in
- * the 12 s loop into plain numbers: how lit each node is, how much of each
+ * The single timeline behind the whole animation. `sample(seconds)` slows the
+ * time down by TEMPO onto the 12 s story clock and turns it into plain numbers: how lit each node is, how much of each
  * route is drawn, where the signals and the rider are, where the camera sits.
  * Nothing else animates on its own, so every part stays in step, and every
  * value at t = 12 matches t = 0, so the loop has no seam.
@@ -122,7 +122,7 @@ export function createTimeline(layout: Layout) {
 
   // --- Per-route schedule ------------------------------------------------------
   const baseGlow = (r: BuiltRoute) =>
-    r.kind === 'link' ? (r.tier === 0 ? 0.32 : 0.18) : r.tier === 0 ? 0.5 : r.tier === 1 ? 0.3 : 0.2
+    r.key ? (r.kind === 'link' ? 0.75 : 0.85) : r.kind === 'link' ? 0.16 : r.tier === 1 ? 0.26 : 0.17
   const routeRetract = layout.routes.map((r) => retract.start + (r.draw[0] - 2.1) * retract.spread)
   const deliveryBoost = new Array<number>(R).fill(-1)
   segments.forEach(({ route }, k) => (deliveryBoost[route.index] = segEnter[k]))
@@ -182,8 +182,10 @@ export function createTimeline(layout: Layout) {
     return sampleLut(route.lut, reversed ? 1 - local : local, out)
   }
 
+  /** `time` is in seconds of playback; everything else runs on the story clock. */
   function sample(time: number) {
-    const t = ((time % PERIOD) + PERIOD) % PERIOD
+    const story = time / TEMPO
+    const t = ((story % PERIOD) + PERIOD) % PERIOD
     state.time = t
     state.env = 0.72 + 0.28 * (ramp(t, 0, 2) - ramp(t, retract.start, 1.1))
 
@@ -241,9 +243,9 @@ export function createTimeline(layout: Layout) {
       if (head > 0 && head < 1) {
         sampleLut(route.lut, head, tmp)
         sp.position.set([tmp.x, tmp.y, tmp.z], s * 3)
-        sp.alpha[s] = Math.sin(Math.PI * head) ** 0.4 * (route.tier === 2 ? 0.5 : 0.95)
+        sp.alpha[s] = Math.sin(Math.PI * head) ** 0.4 * (route.key ? 1.1 : route.tier === 2 ? 0.45 : 0.75)
       } else sp.alpha[s] = 0
-      sp.size[s] = route.kind === 'link' ? 0.3 : 0.34
+      sp.size[s] = route.key ? (route.kind === 'link' ? 0.4 : 0.44) : 0.28
       sp.tint[s] = route.kind === 'link' ? 1 : 0.35
 
       // The arrival ripple travels along every route, entering at its nearer end.
