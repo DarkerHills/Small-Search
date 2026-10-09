@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { StaticRadialGradient } from '@paper-design/shaders-react'
 import { links } from '../content'
+import { useReveal } from './useReveal'
 
 // The background is ChromaFlow (shaders.com), a liquid that follows the
 // mouse. It needs WebGPU and its library is large (~700 KB gzipped), so it is
@@ -54,8 +55,8 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 export function EarlyAccess() {
   const ref = useRef<HTMLElement>(null)
-  // "pending" holds the entrance pose until the section scrolls into view.
-  const [reveal, setReveal] = useState<'idle' | 'pending' | 'shown'>('idle')
+  // Also drives the glow's rise when the Paper fallback is showing.
+  const reveal = useReveal(ref)
   const [background, setBackground] = useState<Background>(() => (canTryFlow() ? 'deciding' : 'glow'))
   const fallBackToGlow = () => setBackground('glow')
 
@@ -88,25 +89,6 @@ export function EarlyAccess() {
       observer.disconnect()
     }
   }, [background])
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el || !('IntersectionObserver' in window) || prefersReducedMotion()) return
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.8) return
-
-    setReveal('pending')
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setReveal('shown')
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.3 },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   // Desktop only: the glow leans a little toward the pointer.
   const frame = useRef(0)
@@ -178,13 +160,13 @@ export function EarlyAccess() {
       <div className="relative flex w-full max-w-186.5 flex-col items-center gap-4 pt-16 text-center md:pt-0">
         <div className="flex flex-col gap-2">
           <h2
-            className="ea-reveal font-display text-3xl/10 font-medium tracking-[-0.02em] text-balance text-fg sm:text-4xl/11"
+            className="reveal font-display text-3xl/10 font-medium tracking-[-0.02em] text-balance text-fg sm:text-4xl/11"
             style={{ '--i': 0 } as CSSProperties}
           >
             Get early access
           </h2>
           <p
-            className="ea-reveal text-base/6 tracking-[0.01em] text-muted [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
+            className="reveal text-base/6 tracking-[0.01em] text-muted [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
             style={{ '--i': 1 } as CSSProperties}
           >
             Join the SmallSearch waitlist today and get early access to seamless vendor–logistics
@@ -192,13 +174,15 @@ export function EarlyAccess() {
             delivery workflow.
           </p>
         </div>
-        <a
-          href={links.waitlist}
-          className="ea-reveal ea-button rounded-lg bg-fg px-4 py-3 text-base/6 font-bold tracking-[0.01em] text-stone"
-          style={{ '--i': 2 } as CSSProperties}
-        >
-          <span className="relative z-10">Join waitlist</span>
-        </a>
+        {/* The wrapper reveals, so the button's own hover lift isn't delayed. */}
+        <div className="reveal" style={{ '--i': 2 } as CSSProperties}>
+          <a
+            href={links.waitlist}
+            className="ea-button inline-block rounded-lg bg-fg px-4 py-3 text-base/6 font-bold tracking-[0.01em] text-stone"
+          >
+            <span className="relative z-10">Join waitlist</span>
+          </a>
+        </div>
       </div>
     </section>
   )

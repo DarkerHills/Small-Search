@@ -1,16 +1,19 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { faqs } from '../content'
 import { ChevronDownIcon } from './icons'
 import { Section } from './Section'
+import { useReveal } from './useReveal'
 
 export function Faqs() {
+  const ref = useRef<HTMLDivElement>(null)
+  const reveal = useReveal(ref)
   return (
     <Section id="faqs">
-      <div className="flex flex-col gap-4">
-        <h2 className="font-display text-3xl/10 font-bold tracking-[-0.02em] text-fg sm:text-4xl/11">
+      <div ref={ref} data-reveal={reveal} className="flex flex-col gap-4">
+        <h2 className="reveal font-display text-3xl/10 font-bold tracking-[-0.02em] text-fg sm:text-4xl/11">
           FAQs
         </h2>
-        <ul className="flex flex-col gap-4">
+        <ul className="reveal flex flex-col gap-4" style={{ '--i': 1 } as CSSProperties}>
           {faqs.map((faq) => (
             <FaqItem key={faq.question} {...faq} />
           ))}

@@ -19,6 +19,13 @@
 }
 
 @layer base {
+  /* One entrance for all text: a short fade up, no blur. */
+  :root {
+    --reveal-duration: 0.6s;
+    --reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --reveal-distance: 16px;
+  }
+
   html {
     background-color: var(--color-page);
     color-scheme: dark;
@@ -146,35 +153,15 @@
     }
   }
 
-  .ea-reveal {
-    transition:
-      opacity 0.9s ease-out,
-      transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
-      filter 0.9s ease-out;
-    --reveal-delay: calc(var(--i, 0) * 140ms + 350ms);
-    transition-delay: var(--reveal-delay);
-  }
-
-  [data-reveal='pending'] .ea-reveal {
-    opacity: 0.3;
-    transform: translateY(14px);
-    filter: blur(6px);
-  }
-
   .ea-button {
     position: relative;
     overflow: hidden;
     box-shadow: 0 0 8px 2px rgb(245 245 245 / 0.8);
     transition:
-      opacity 0.9s ease-out,
-      transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
-      filter 0.9s ease-out,
       translate 0.25s ease-out,
       scale 0.15s ease-out,
       box-shadow 0.3s ease-out,
       background-color 0.2s;
-    /* Only the entrance waits; hover and press respond immediately. */
-    transition-delay: var(--reveal-delay), var(--reveal-delay), var(--reveal-delay), 0s, 0s, 0s, 0s;
   }
 
   .ea-button:hover {
@@ -212,7 +199,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ea-orb,
-    .ea-reveal,
     .ea-button {
       transition: none;
     }
@@ -257,7 +243,7 @@
  */
 @layer components {
   .hero-in {
-    animation: hero-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+    animation: rise-in var(--reveal-duration) var(--reveal-ease) var(--d, 0s) both;
   }
 
   .map-fade {
@@ -338,10 +324,10 @@
   }
 }
 
-@keyframes hero-rise {
+@keyframes rise-in {
   from {
-    opacity: 0;
-    translate: 0 18px;
+    opacity: 0.2;
+    translate: 0 var(--reveal-distance);
   }
 }
 
@@ -402,13 +388,13 @@
 
   .tour-fade {
     transition:
-      opacity 0.5s ease-out,
-      translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity var(--reveal-duration) ease-out,
+      translate var(--reveal-duration) var(--reveal-ease);
   }
 
   .tour-hidden {
     opacity: 0;
-    translate: 0 12px;
+    translate: 0 var(--reveal-distance);
     pointer-events: none;
     user-select: none;
   }
@@ -426,6 +412,28 @@
 
     .tour-hidden {
       translate: none;
+    }
+  }
+}
+
+/* Scroll-in reveal used by every section (see useReveal). Text waiting below
+   the fold stays faintly visible, so nothing is ever blank. */
+@layer components {
+  .reveal {
+    transition:
+      opacity var(--reveal-duration) ease-out,
+      translate var(--reveal-duration) var(--reveal-ease);
+    transition-delay: calc(var(--i, 0) * 100ms);
+  }
+
+  [data-reveal='pending'] .reveal {
+    opacity: 0.2;
+    translate: 0 var(--reveal-distance);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      transition: none;
     }
   }
 }
