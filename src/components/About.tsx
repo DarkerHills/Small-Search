@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from 'react'
 import { FeatureTour } from './Features'
 import { Section } from './Section'
+import { SmallSearchNetworkAnimation } from './SmallSearchNetworkAnimation'
 import { useReveal } from './useReveal'
 
 export function About() {
@@ -22,13 +23,10 @@ export function About() {
               process easier for you.
             </p>
           </div>
-          {/* Placeholder until the WebGL animation is ready. */}
-          <div
-            className="reveal grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-fg/20 bg-sunken sm:aspect-video lg:aspect-[21/9]"
+          <SmallSearchNetworkAnimation
+            className="reveal aspect-[4/3] rounded-xl outline-1 -outline-offset-1 outline-fg/10 sm:aspect-video lg:aspect-[21/9]"
             style={{ '--i': 2 } as CSSProperties}
-          >
-            <p className="text-sm/5 tracking-[0.01em] text-muted">WebGL animation goes here</p>
-          </div>
+          />
         </div>
       </Section>
       {/* Full width, so its gradient backdrop can run edge to edge. */}
