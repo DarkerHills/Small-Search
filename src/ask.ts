@@ -1,4 +1,4 @@
-// The one place the "Still have a question?" section talks to an AI model.
+// The one place the FAQ question box talks to an AI model.
 //
 // Set VITE_ASK_ENDPOINT (in a .env file or your host's settings) to a URL that
 // accepts POST {"question": "..."} and replies {"answer": "..."}. Run the model

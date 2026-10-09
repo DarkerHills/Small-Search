@@ -137,3 +137,11 @@ export function ChartIcon(props: IconProps) {
     </LineIcon>
   )
 }
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </LineIcon>
+  )
+}
