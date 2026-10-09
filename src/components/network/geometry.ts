@@ -33,6 +33,7 @@ export function buildRouteGeometry(layout: Layout) {
   const width: number[] = []
   const kind: number[] = []
   const key: number[] = []
+  const lengths: number[] = []
   const index: number[] = []
   const p = new Vector3()
   const t = new Vector3()
@@ -54,6 +55,7 @@ export function buildRouteGeometry(layout: Layout) {
         width.push(w)
         kind.push(route.kind === 'link' ? 1 : 0)
         key.push(route.key ? 1 : 0)
+        lengths.push(route.length)
       }
       if (i < steps) {
         const a = position.length / 3 - 2
@@ -72,6 +74,7 @@ export function buildRouteGeometry(layout: Layout) {
   geometry.setAttribute('aWidth', new Float32BufferAttribute(width, 1))
   geometry.setAttribute('aKind', new Float32BufferAttribute(kind, 1))
   geometry.setAttribute('aKey', new Float32BufferAttribute(key, 1))
+  geometry.setAttribute('aLen', new Float32BufferAttribute(lengths, 1))
   geometry.setIndex(index)
   // The ribbon is widened in the vertex shader, so give culling a generous box.
   geometry.computeBoundingSphere()

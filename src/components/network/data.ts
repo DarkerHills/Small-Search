@@ -2,14 +2,15 @@
  * The miniature city the network animation is set in. Everything here is
  * plain data in world units: the ground is the XZ plane, +z faces the camera.
  *
- * The story: a vendor (V1) links up with a logistics partner (L), the roads
- * between participants light up, a rider carries a parcel from V1 to a
- * customer (C1), and the whole network answers when it arrives.
+ * The story: the roads between a vendor (V1), its logistics partner (L) and
+ * customers light up, a rider carries a parcel from V1 to a customer (C1),
+ * and once it is delivered the roads fade while the customer's confirmation
+ * arcs back over the top to the partner and then the vendor.
  */
 
 /** Length of one loop of the story, in story seconds: every time below is on this clock. */
-export const PERIOD = 12
-/** How much slower than story time the animation plays: 1.5 makes one loop last 18 s. */
+export const PERIOD = 13.5
+/** How much slower than story time the animation plays: 1.5 makes one loop last about 20 s. */
 export const TEMPO = 1.5
 
 export const palette = {
@@ -80,51 +81,44 @@ export const nodes: NodeSpec[] = [
 ]
 
 export const routes: RouteSpec[] = [
-  // The first connection: the vendor reaches its logistics partner.
-  { from: 'V1', to: 'L', kind: 'link', tier: 0, key: true, draw: [2.1, 0.75], lift: 0.85 },
-  // The partner's roads branch out.
-  { from: 'L', to: 'R2', kind: 'road', tier: 1, draw: [2.95, 0.45], via: [[-2.0, -1.35]] },
-  { from: 'L', to: 'R3', kind: 'road', tier: 1, draw: [2.95, 0.4], via: [[-0.3, -0.75]] },
-  { from: 'L', to: 'V3', kind: 'road', tier: 1, draw: [3.1, 0.6], via: [[0.6, -2.5]] },
-  // The delivery route: V1 → J1 → J2 → C1.
-  { from: 'V1', to: 'J1', kind: 'road', tier: 0, key: true, draw: [3.05, 0.55], via: [[-3.6, 1.55]] },
-  { from: 'R2', to: 'V1', kind: 'road', tier: 1, draw: [3.4, 0.45], via: [[-4.1, -0.1]] },
-  { from: 'R3', to: 'J2', kind: 'road', tier: 1, draw: [3.35, 0.45], via: [[0.8, 0.7]] },
-  { from: 'R3', to: 'R1', kind: 'road', tier: 1, draw: [3.45, 0.5], via: [[1.6, -0.6]] },
-  { from: 'R2', to: 'V2', kind: 'road', tier: 1, draw: [3.5, 0.55], via: [[-4.5, -1.7]] },
-  { from: 'J1', to: 'J2', kind: 'road', tier: 0, key: true, draw: [3.6, 0.6], via: [[-0.6, 2.25]] },
-  { from: 'R1', to: 'C2', kind: 'road', tier: 1, draw: [3.95, 0.55], via: [[4.3, -1.3]] },
-  { from: 'J1', to: 'C3', kind: 'road', tier: 1, draw: [3.75, 0.5], via: [[-1.9, 2.7]] },
-  { from: 'R1', to: 'L2', kind: 'road', tier: 1, draw: [4.0, 0.55], via: [[4.0, -2.4]] },
-  { from: 'J2', to: 'C1', kind: 'road', tier: 0, key: true, draw: [4.15, 0.6], via: [[2.9, 1.95]] },
-  { from: 'J2', to: 'C4', kind: 'road', tier: 1, draw: [4.25, 0.5], via: [[2.3, 2.6]] },
-  // The customer is kept in the loop, and a second partner serves another vendor.
-  { from: 'L', to: 'C1', kind: 'link', tier: 0, key: true, draw: [4.3, 0.7], lift: 0.95 },
-  { from: 'L2', to: 'V3', kind: 'link', tier: 1, draw: [4.6, 0.7], lift: 0.6 },
+  // The vendor's roads reach out: toward the customer, and toward its logistics partner.
+  { from: 'V1', to: 'J1', kind: 'road', tier: 0, key: true, draw: [2.1, 0.6], via: [[-3.6, 1.55]] },
+  { from: 'V1', to: 'R2', kind: 'road', tier: 1, draw: [2.2, 0.5], via: [[-4.1, -0.1]] },
+  { from: 'R2', to: 'L', kind: 'road', tier: 1, draw: [2.7, 0.5], via: [[-2.0, -1.35]] },
+  { from: 'J1', to: 'J2', kind: 'road', tier: 0, key: true, draw: [2.7, 0.65], via: [[-0.6, 2.25]] },
+  { from: 'R2', to: 'V2', kind: 'road', tier: 1, draw: [2.9, 0.55], via: [[-4.5, -1.7]] },
+  { from: 'J1', to: 'C3', kind: 'road', tier: 1, draw: [3.0, 0.5], via: [[-1.9, 2.7]] },
+  // The partner's roads branch out, and the delivery route reaches the customer.
+  { from: 'L', to: 'R3', kind: 'road', tier: 1, draw: [3.25, 0.4], via: [[-0.3, -0.75]] },
+  { from: 'L', to: 'V3', kind: 'road', tier: 1, draw: [3.3, 0.6], via: [[0.6, -2.5]] },
+  { from: 'J2', to: 'C1', kind: 'road', tier: 0, key: true, draw: [3.35, 0.65], via: [[2.9, 1.95]] },
+  { from: 'J2', to: 'C4', kind: 'road', tier: 1, draw: [3.6, 0.5], via: [[2.3, 2.6]] },
+  { from: 'R3', to: 'J2', kind: 'road', tier: 1, draw: [3.65, 0.45], via: [[0.8, 0.7]] },
+  { from: 'R3', to: 'R1', kind: 'road', tier: 1, draw: [3.65, 0.5], via: [[1.6, -0.6]] },
+  { from: 'R1', to: 'C2', kind: 'road', tier: 1, draw: [4.15, 0.55], via: [[4.3, -1.3]] },
+  { from: 'R1', to: 'L2', kind: 'road', tier: 1, draw: [4.15, 0.55], via: [[4.0, -2.4]] },
   // Roads that carry on past the edge of the scene: the network is bigger than what we see.
-  { from: 'V3', to: 'E3', kind: 'road', tier: 2, draw: [3.85, 0.8], via: [[1.6, -4.7]] },
-  { from: 'V2', to: 'E2', kind: 'road', tier: 2, draw: [4.1, 0.8], via: [[-7.2, -2.0]] },
-  { from: 'C3', to: 'E4', kind: 'road', tier: 2, draw: [4.3, 0.8], via: [[-2.6, 4.5]] },
-  { from: 'C1', to: 'E1', kind: 'road', tier: 2, draw: [4.8, 0.8], via: [[6.3, 1.65]] },
-  { from: 'C4', to: 'E5', kind: 'road', tier: 2, draw: [4.8, 0.8], via: [[5.0, 4.2]] },
+  { from: 'V2', to: 'E2', kind: 'road', tier: 2, draw: [3.45, 0.8], via: [[-7.2, -2.0]] },
+  { from: 'C3', to: 'E4', kind: 'road', tier: 2, draw: [3.5, 0.8], via: [[-2.6, 4.5]] },
+  { from: 'V3', to: 'E3', kind: 'road', tier: 2, draw: [3.9, 0.8], via: [[1.6, -4.7]] },
+  { from: 'C1', to: 'E1', kind: 'road', tier: 2, draw: [4.05, 0.8], via: [[6.3, 1.65]] },
+  { from: 'C4', to: 'E5', kind: 'road', tier: 2, draw: [4.1, 0.8], via: [[5.0, 4.2]] },
+  // After the delivery the roads fade and the customer's confirmation travels
+  // back over the top: to the logistics partner, then on to the vendor.
+  { from: 'C1', to: 'L', kind: 'link', tier: 0, key: true, draw: [8.9, 1.0], lift: 0.95 },
+  { from: 'L', to: 'V1', kind: 'link', tier: 0, key: true, draw: [9.9, 0.9], lift: 0.85 },
 ]
 
 /** The parcel's journey, as a chain of node ids joined by roads. */
 export const deliveryPath = ['V1', 'J1', 'J2', 'C1']
 
-/** Signals carried by the information links, beyond the rider itself. */
+/** Pulses of light that travel along a route, beyond the rider itself. */
 export type SignalSpec = { from: string; to: string; start: number; dur: number; strength: number }
 
 export const signals: SignalSpec[] = [
-  // Phase 3: pickup confirmed to the partner, then the customer is told it is on the way.
-  { from: 'V1', to: 'L', start: 5.15, dur: 0.8, strength: 1 },
-  { from: 'L', to: 'C1', start: 6.0, dur: 0.9, strength: 1 },
-  // Phase 4: delivery confirmed back to the partner and on to the vendor.
-  { from: 'C1', to: 'L', start: 8.7, dur: 0.8, strength: 0.9 },
-  { from: 'L', to: 'V1', start: 9.55, dur: 0.75, strength: 0.8 },
-  // Phase 5: the rest of the network keeps moving quietly.
-  { from: 'R1', to: 'C2', start: 9.9, dur: 1.1, strength: 0.55 },
-  { from: 'V2', to: 'R2', start: 10.15, dur: 0.95, strength: 0.5 },
+  // While the finished picture holds, a soft pulse retraces the confirmation.
+  { from: 'C1', to: 'L', start: 11.0, dur: 0.8, strength: 0.5 },
+  { from: 'L', to: 'V1', start: 11.75, dur: 0.7, strength: 0.45 },
 ]
 
 export const delivery = {
@@ -140,8 +134,11 @@ export const MARKER_SCALE = 1.55
 /** Where the parcel rides on the rider's rack, in the rider's local frame. */
 export const RACK = { y: 0.166 * MARKER_SCALE, z: -0.15 * MARKER_SCALE }
 
+/** Once delivered, the roads fade away (the rider's own route last). */
+export const roadFade = { others: 8.75, route: 9.05, dur: 0.75 }
+
 /** When the network winds down so the loop can start again from quiet. */
-export const retract = { start: 10.85, spread: 0.22, dur: 0.45 }
+export const retract = { start: 12.4, spread: 0.15, dur: 0.45 }
 
 const buildingSize: Record<BuildingKind, { w: number; d: number; h: number }> = {
   store: { w: 0.56, d: 0.44, h: 0.36 },

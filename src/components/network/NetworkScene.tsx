@@ -50,8 +50,8 @@ export type LabelRefs = {
 
 /** Radii of the ellipse beyond which the city dissolves into the dark. */
 const FADE: [number, number] = [9.2, 5.9]
-/** The frame shown when motion is reduced, in seconds of playback: the network complete, the parcel delivered. */
-const STILL_TIME = 10.35 * TEMPO
+/** The frame shown when motion is reduced, in seconds of playback: the network connected, the rider nearly there. */
+const STILL_TIME = 7.8 * TEMPO
 
 /**
  * Development aid: `#networkTime=13` in the URL freezes the loop at that
