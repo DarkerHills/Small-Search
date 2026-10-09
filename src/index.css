@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Manrope Variable', Manrope, ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0f0f0f;
+  --color-page: #171717;
+  --color-surface: #1c1c1c;
+  --color-sunken: #141414;
+  --color-fg: #f5f5f5;
+  --color-muted: rgb(245 245 245 / 0.6);
+  --color-brand: #45cca7;
+  --color-brand-deep: #37a386;
+  --color-navy: #013b65;
+  --color-on-brand: #030a08;
+  --color-star: #0277cc;
+  --color-stone: #5c5c5c;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-page);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The hero map is drawn at its design size (1005.66 x 1099.65). On small
+ * screens it is scaled down and centred on the route inside its own band; from
+ * lg up it sits behind the hero, anchored to the right like the design.
+ */
+.hero-map {
+  --s: 0.72;
+  position: absolute;
+  width: 1005.66px;
+  height: 1099.65px;
+  left: 50%;
+  top: 50%;
+  transform-origin: 0 0;
+  transform: translate(calc(-434px * var(--s)), calc(-450px * var(--s))) scale(var(--s));
+}
+
+@media (min-width: 40rem) {
+  .hero-map {
+    --s: 0.85;
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero-map {
+    left: auto;
+    right: -345.66px;
+    top: -198.62px;
+    transform: none;
+  }
+}
