@@ -177,15 +177,16 @@ export const solidShader = {
 /*
  * Routes are ribbons expanded in screen space, so lines keep the same pixel
  * width at every depth. Each vertex knows its route and its progress along
- * it; the visible window [tail, head] animates the draw-on and wind-down, and
- * two bumps of light ride along: a signal (with a trail) and the arrival wave.
- * Undrawn roads show as faint dashes, the city's streets waiting to connect.
+ * it; the visible window [tail, head] animates the draw-on and wind-down,
+ * an opacity fades a route out, and a bump of light (with a trail) rides
+ * along for the rider and signals. Undrawn roads show as faint dashes, the
+ * city's streets waiting to connect.
  */
 export const routeShader = {
   vertex: /* glsl */ `
     ${common}
     uniform vec4 uRouteState[ROUTES];
-    uniform vec4 uRouteSig[ROUTES];
+    uniform vec2 uRouteSig[ROUTES];
     uniform vec2 uResolution;
     uniform float uPixelRatio;
     attribute vec3 aDir;
@@ -195,17 +196,20 @@ export const routeShader = {
     attribute float aWidth;
     attribute float aKind;
     attribute float aKey;
+    attribute float aLen;
     varying float vProg;
     varying float vAcross;
     varying float vHw;
     varying float vKind;
     varying float vKey;
+    varying float vLen;
     varying float vFade;
     varying vec4 vState;
-    varying vec4 vSig;
+    varying vec2 vSig;
     void main() {
       int r = int(aRoute + 0.5);
       vKey = aKey;
+      vLen = aLen;
       vState = uRouteState[r];
       vSig = uRouteSig[r];
       vProg = aProg;
@@ -238,9 +242,10 @@ export const routeShader = {
     varying float vHw;
     varying float vKind;
     varying float vKey;
+    varying float vLen;
     varying float vFade;
     varying vec4 vState;
-    varying vec4 vSig;
+    varying vec2 vSig;
 
     // A bright head at progress s moving in the sign of k, with a fading trail behind it.
     float bump(float p, float s, float k, float len) {
@@ -251,20 +256,12 @@ export const routeShader = {
       return abs(k) * max(head, trail);
     }
 
-    // The arrival wave: broader and softer than a signal.
-    float wave(float p, float s, float k, float len) {
-      if (k == 0.0) return 0.0;
-      float x = (p - s) * len * sign(k);
-      float front = exp(-x * x * 10.0);
-      float trail = x < 0.0 ? exp(x * 2.2) * 0.35 : 0.0;
-      return abs(k) * max(front, trail) * 1.3;
-    }
-
     void main() {
       float head = vState.x;
       float tail = vState.y;
       float glow = vState.z;
-      float len = vState.w;
+      float opacity = vState.w;
+      float len = vLen;
       float soft = 0.08 / len;
       float vis = smoothstep(tail - 1e-4, tail + soft, vProg) * (1.0 - smoothstep(head - soft, head + 1e-4, vProg));
       vis *= step(1e-4, head) * step(tail, 0.9999);
@@ -274,12 +271,11 @@ export const routeShader = {
       float halo = exp(-pow(d / (vHw * 3.0 + 1.0), 2.0) * 2.5);
 
       float s = bump(vProg, vSig.x, vSig.y, len);
-      float w = wave(vProg, vSig.z, vSig.w, len);
-      float energy = glow + s * 1.4 + w;
+      float energy = glow + s * 1.4;
       // The vendor-partner-customer lines are a touch lighter and glow more.
       vec3 base = mix(mix(uTeal, uMint, vKind * 0.7), uMint, vKey * 0.22);
-      vec3 col = mix(base, uMint, clamp(s + w, 0.0, 1.0) * 0.7);
-      float a = vis * (core * (0.22 + 0.78 * energy) + halo * energy * (0.3 + 0.25 * vKey));
+      vec3 col = mix(base, uMint, clamp(s, 0.0, 1.0) * 0.7);
+      float a = vis * opacity * (core * (0.22 + 0.78 * energy) + halo * energy * (0.3 + 0.25 * vKey));
 
       float dash = step(0.45, fract(vProg * len / 0.17));
       float ghost = (1.0 - vKind) * (1.0 - vis) * uGhost * core * dash * 0.06;

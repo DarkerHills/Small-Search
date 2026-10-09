@@ -113,18 +113,21 @@ fills whatever box it is given:
 
 The "Small Search helps you move smarter" section shows a WebGL scene (Three.js
 with React Three Fiber): separate vendors, a logistics partner and customers
-connect into one network, a rider carries a parcel across it, and the network
-responds when it arrives. It loops every 18 seconds.
+connect into one network of roads and a rider carries a parcel across it. Once
+it is delivered the roads fade away and the customer's confirmation arcs back
+over the top to the logistics partner and then the vendor. It loops about every
+20 seconds.
 
 - **Entry point:** `src/components/SmallSearchNetworkAnimation.tsx` loads the
   scene only as the section nears the screen. People who prefer reduced motion
-  see a still of the finished network. Without WebGL 2 a static SVG stands in.
+  see a still of the connected network with the rider on its way. Without
+  WebGL 2 a static SVG stands in.
 - **The city, routes and story timing:** `src/components/network/data.ts`. The
-  story is scheduled on a 12-second clock and `TEMPO` sets how much slower it
-  plays (1.5 gives the 18-second loop). Routes marked `key` (the lines between
-  the vendor, its logistics partner and the customer) are drawn thicker and
-  brighter than the rest.
+  story is scheduled on a 13.5-second clock and `TEMPO` sets how much slower it
+  plays (1.5 gives the 20-second loop). Routes marked `key` (the rider's route
+  and the confirmation arcs between the vendor, its logistics partner and the
+  customer) are drawn thicker and brighter than the rest.
 - **The timeline everything follows:** `src/components/network/timeline.ts`
-- **Inspecting a moment:** in `npm run dev`, add `#networkTime=13` to the URL to
-  freeze the loop at 13 seconds; change the number to scrub without reloading
+- **Inspecting a moment:** in `npm run dev`, add `#networkTime=15` to the URL to
+  freeze the loop at 15 seconds; change the number to scrub without reloading
   (development only).

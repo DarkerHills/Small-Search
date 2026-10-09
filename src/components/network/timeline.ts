@@ -1,12 +1,25 @@
 import { Vector3 } from 'three'
-import { delivery, deliveryPath, PERIOD, RACK, retract, sampleLut, signals, TEMPO, type BuiltRoute, type Layout } from './layout'
+import {
+  delivery,
+  deliveryPath,
+  PERIOD,
+  RACK,
+  retract,
+  roadFade,
+  sampleLut,
+  signals,
+  TEMPO,
+  type BuiltRoute,
+  type Layout,
+} from './layout'
 
 /*
  * The single timeline behind the whole animation. `sample(seconds)` slows the
- * time down by TEMPO onto the 12 s story clock and turns it into plain numbers: how lit each node is, how much of each
- * route is drawn, where the signals and the rider are, where the camera sits.
+ * time down by TEMPO onto the story clock (data.ts) and turns it into plain
+ * numbers: how lit each node is, how much of each route is drawn and how
+ * visible it is, where the signals and the rider are, where the camera sits.
  * Nothing else animates on its own, so every part stays in step, and every
- * value at t = 12 matches t = 0, so the loop has no seam.
+ * value at the end of the loop matches its start, so the loop has no seam.
  */
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
@@ -106,24 +119,34 @@ export function createTimeline(layout: Layout) {
     const i = layout.node(s.to).index
     pulses[i].push({ time: s.start + s.dur, strength: 0.75 * s.strength })
   }
-  // Arrival: the destination lights up and a pulse expands around it...
+  // Arrival: the destination lights up and a pulse expands around it.
   pulses[destination.index].push({ time: delivery.arrive, strength: 1.6 })
   rings[destination.index].push({ time: delivery.arrive, strength: 1, radius: 1.9, dur: 1.5 })
-  // ...and the rest of the network answers in order of distance along the routes.
-  const rippleStart = delivery.arrive + 0.05
-  const rippleSpeed = 7.5
-  layout.nodes.forEach((node, i) => {
-    const d = layout.rippleDistance[i]
-    if (node.role === 'edge' || i === destination.index || !Number.isFinite(d)) return
-    const time = rippleStart + d / rippleSpeed
-    pulses[i].push({ time, strength: 0.55 })
-    rings[i].push({ time, strength: 0.4, radius: Math.max(0.4, node.ring * 2.4), dur: 0.9 })
-  })
+  // The confirmation leaves the customer over the top; each participant it
+  // reaches pulses and stays brightly lit: they know the parcel arrived.
+  const confirmed = new Array<number>(N).fill(Infinity)
+  confirmed[destination.index] = delivery.arrive
+  for (const route of layout.routes) {
+    if (route.kind !== 'link') continue
+    const [start, dur] = route.draw
+    pulses[route.a].push({ time: start, strength: 0.8 })
+    pulses[route.b].push({ time: start + dur, strength: 1.3 })
+    rings[route.b].push({ time: start + dur, strength: 0.9, radius: 1.3, dur: 1.2 })
+    confirmed[route.b] = Math.min(confirmed[route.b], start + dur)
+  }
 
   // --- Per-route schedule ------------------------------------------------------
   const baseGlow = (r: BuiltRoute) =>
     r.key ? (r.kind === 'link' ? 0.75 : 0.85) : r.kind === 'link' ? 0.16 : r.tier === 1 ? 0.26 : 0.17
-  const routeRetract = layout.routes.map((r) => retract.start + (r.draw[0] - 2.1) * retract.spread)
+  // The confirmation links unwind first, in the order they drew; the faded
+  // roads follow, which brings back the dashed streets the loop starts with.
+  const links = layout.routes.filter((r) => r.kind === 'link')
+  const routeRetract = layout.routes.map((r) =>
+    r.kind === 'link'
+      ? retract.start + links.indexOf(r) * 0.3
+      : retract.start + 0.3 + (r.draw[0] - 2.1) * retract.spread,
+  )
+  const fadeStart = (r: BuiltRoute) => (r.kind === 'link' ? Infinity : r.key ? roadFade.route : roadFade.others)
   const deliveryBoost = new Array<number>(R).fill(-1)
   segments.forEach(({ route }, k) => (deliveryBoost[route.index] = segEnter[k]))
 
@@ -137,10 +160,10 @@ export function createTimeline(layout: Layout) {
     nodeState: new Float32Array(N * 4),
     /** x, z, intensity, ring radius: light pools on the ground and buildings. */
     nodeLight: new Float32Array(N * 4),
-    /** head, tail, glow, length. */
+    /** head, tail, glow, opacity. */
     routeState: new Float32Array(R * 4),
-    /** signal progress, signed strength, wave progress, signed wave strength. */
-    routeSig: new Float32Array(R * 4),
+    /** signal progress, signed strength. */
+    routeSig: new Float32Array(R * 2),
     sprites: {
       count: SPRITES,
       position: new Float32Array(SPRITES * 3),
@@ -157,7 +180,6 @@ export function createTimeline(layout: Layout) {
     labels: { vendor: 0, logistics: 0, customer: 0, delivered: 0 },
   }
 
-  for (let r = 0; r < R; r++) state.routeState[r * 4 + 3] = layout.routes[r].length
   layout.nodes.forEach((node, i) => {
     state.nodeLight[i * 4] = node.x
     state.nodeLight[i * 4 + 1] = node.z
@@ -201,7 +223,9 @@ export function createTimeline(layout: Layout) {
         level = BASE
         if (node.appear !== undefined) level += (LIT - BASE) * ramp(t, node.appear, 0.7)
         level = mix(level, ACTIVE, ramp(t, connect[i], 0.35))
-        if (i === destination.index) level = mix(level, 1, ramp(t, delivery.arrive, 0.3))
+        level = mix(level, 1, ramp(t, confirmed[i], 0.3))
+        // Junctions belong to the roads, so they fade with them.
+        if (node.role === 'junction') level = mix(level, 0, ramp(t, roadFade.others, roadFade.dur))
         level = mix(level, BASE, ramp(t, retractAt[i], NODE_FADE))
         for (const p of pulses[i]) pulse = Math.max(pulse, p.strength * spike(t - p.time))
         let latest = -Infinity
@@ -237,7 +261,11 @@ export function createTimeline(layout: Layout) {
       state.routeState[r * 4] = head
       state.routeState[r * 4 + 1] = tail
       state.routeState[r * 4 + 2] = glow
-      state.routeSig.fill(0, r * 4, r * 4 + 4)
+      state.routeState[r * 4 + 3] = 1 - ramp(t, fadeStart(route), roadFade.dur)
+      // A confirmation link draws as a comet: a bright head trailing light.
+      const drawing = route.kind === 'link' && head > 0 && head < 1
+      state.routeSig[r * 2] = drawing ? head : 0
+      state.routeSig[r * 2 + 1] = drawing ? 1 : 0
 
       const s = N + r
       if (head > 0 && head < 1) {
@@ -247,18 +275,6 @@ export function createTimeline(layout: Layout) {
       } else sp.alpha[s] = 0
       sp.size[s] = route.key ? (route.kind === 'link' ? 0.4 : 0.44) : 0.28
       sp.tint[s] = route.kind === 'link' ? 1 : 0.35
-
-      // The arrival ripple travels along every route, entering at its nearer end.
-      const dA = layout.rippleDistance[route.a]
-      const dB = layout.rippleDistance[route.b]
-      const reach = (t - rippleStart) * rippleSpeed
-      const near = Math.min(dA, dB)
-      if (reach >= near && reach - near < route.length + 2.5) {
-        const k = 0.85 * Math.exp(-reach / 16)
-        const p = (reach - near) / route.length
-        state.routeSig[r * 4 + 2] = dA <= dB ? p : 1 - p
-        state.routeSig[r * 4 + 3] = dA <= dB ? k : -k
-      }
     }
 
     // Information signals.
@@ -274,8 +290,8 @@ export function createTimeline(layout: Layout) {
       const p = sig.reversed ? 1 - along : along
       const strength = sig.strength * clamp01(x / 0.12) * (1 - clamp01((x - 1) / fadeOut))
       const r = sig.route.index
-      state.routeSig[r * 4] = p
-      state.routeSig[r * 4 + 1] = sig.reversed ? -strength : strength
+      state.routeSig[r * 2] = p
+      state.routeSig[r * 2 + 1] = sig.reversed ? -strength : strength
       sampleLut(sig.route.lut, p, tmp)
       sp.position.set([tmp.x, tmp.y, tmp.z], s * 3)
       sp.alpha[s] = strength
@@ -300,11 +316,11 @@ export function createTimeline(layout: Layout) {
     state.markerLight.set([state.marker.position.x, state.marker.position.z, 0.9 * state.marker.scale * (0.5 + 0.5 * moving), state.marker.scale], 0)
     segments.forEach(({ route, reversed }, k) => {
       const r = route.index
-      if (state.routeSig[r * 4 + 1] !== 0) return
+      if (state.routeSig[r * 2 + 1] !== 0) return
       const local = (u * total - segStart[k]) / route.length
       const strength = 0.9 * clamp01((t - delivery.depart + 0.2) / 0.3) * (1 - ramp(t, delivery.arrive, 0.7))
-      state.routeSig[r * 4] = reversed ? 1 - local : local
-      state.routeSig[r * 4 + 1] = reversed ? -strength : strength
+      state.routeSig[r * 2] = reversed ? 1 - local : local
+      state.routeSig[r * 2 + 1] = reversed ? -strength : strength
     })
 
     const ms = N + R + sigs.length

@@ -1,9 +1,8 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { beaconPosition, deliveryPath, nodes, ROAD_Y, routes, type NodeSpec, type RouteSpec } from './data'
+import { beaconPosition, nodes, ROAD_Y, routes, type NodeSpec, type RouteSpec } from './data'
 
 // The scene data (data.ts) turned into geometry the scene can use: beacon
-// positions, route curves with arc-length lookup tables, and distances along
-// the network for the arrival ripple.
+// positions and route curves with arc-length lookup tables.
 export * from './data'
 
 export type BuiltNode = NodeSpec & {
@@ -105,24 +104,5 @@ export function buildLayout() {
     return { route, reversed: route.a !== a }
   }
 
-  // Shortest distances along the network from the delivery's destination, so
-  // the arrival can ripple outwards through the routes in order.
-  const destination = node(deliveryPath[deliveryPath.length - 1]).index
-  const distance = new Array<number>(builtNodes.length).fill(Infinity)
-  distance[destination] = 0
-  const done = new Set<number>()
-  while (done.size < builtNodes.length) {
-    let current = -1
-    for (let i = 0; i < distance.length; i++) {
-      if (!done.has(i) && (current < 0 || distance[i] < distance[current])) current = i
-    }
-    if (current < 0 || distance[current] === Infinity) break
-    done.add(current)
-    for (const r of builtRoutes) {
-      const other = r.a === current ? r.b : r.b === current ? r.a : -1
-      if (other >= 0) distance[other] = Math.min(distance[other], distance[current] + r.length)
-    }
-  }
-
-  return { nodes: builtNodes, routes: builtRoutes, node, findRoute, rippleDistance: distance }
+  return { nodes: builtNodes, routes: builtRoutes, node, findRoute }
 }
