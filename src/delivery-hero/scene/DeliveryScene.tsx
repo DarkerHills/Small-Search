@@ -3,15 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CAMERA, fitCamera, placeCamera, viewForAspect, type ViewAngles } from '../config/camera'
 import { BIKE } from '../config/cityLayout'
-import { storyFocus } from '../config/framing'
+import { deliveryFocus, storyFocus } from '../config/framing'
 import { PALETTES, type DeliveryTheme } from '../config/theme'
-import { INTRO_DURATION, cycleTimeAt, phaseAt, type Phase } from '../config/timeline'
-import { easeOutCubic, lerp, progress } from '../lib/math'
-import { TimelineContext, type TimelineState } from '../lib/timelineContext'
+import { CYCLE, INTRO_DURATION, cycleTimeAt, loopTimeAt, phaseAt, type Phase } from '../config/timeline'
+import { easeInOutCubic, easeOutCubic, lerp, progress } from '../lib/math'
+import { TimelineContext, type TimelineState, useTimeline } from '../lib/timelineContext'
 import { createSharedUniforms, type SharedUniforms } from '../shaders/common'
 import { ContactShadow } from './ContactShadow'
 import { Labels, OverlayContext } from './Labels'
-import { City, DispatchMarkers, Ground, NeighborhoodMarkers, Route } from './MapLayer'
+import { City, DeliveryRoute, DispatchMarkers, Ground, NeighborhoodMarkers, Route } from './MapLayer'
 import { Motorcycle } from './Motorcycle'
 
 export interface DeliverySceneProps {
@@ -40,15 +40,16 @@ function TimelineDriver({
   useFrame((_, delta) => {
     const c = clock.current
     if (staticTime !== undefined) {
-      c.total = INTRO_DURATION + 60 + staticTime
-      c.cycle = staticTime
+      c.loop = INTRO_DURATION + staticTime
+      c.total = c.loop
     } else {
       // Clamp so a resumed tab or an off-screen pause never skips the story ahead.
       c.total += Math.min(delta, 0.1)
-      c.cycle = cycleTimeAt(c.total)
+      c.loop = loopTimeAt(c.total)
     }
-    // Intro: the map grows out from the centre of the frame.
-    const reveal = easeOutCubic(progress(c.total, 0, 1.4))
+    c.cycle = cycleTimeAt(c.loop)
+    // Intro, every loop: the map grows out from the centre of the frame.
+    const reveal = easeOutCubic(progress(c.loop, 0, 1.4))
     shared.uReveal.value = reveal
     shared.uVignette.value.x = lerp(0.05, 0.5, reveal)
     shared.uVignette.value.y = lerp(0.45, 1.12, reveal)
@@ -73,18 +74,26 @@ function labelUnitPx(overlay: HTMLElement | null) {
   return Number.isFinite(px) ? px : 12
 }
 
+interface Shot {
+  target: THREE.Vector3
+  distance: number
+}
+
 /**
- * Frames the story for the current canvas size (see `fitCamera`) and adds a
- * gentle pointer-driven drift around that framing.
+ * Frames the story for the current canvas size (see `fitCamera`): one shot
+ * for the dispatch (order → rider), one for the delivery (ride → drop-off).
+ * The scene change glides between them; the loop's curtain hides the cut
+ * back. A gentle pointer-driven drift sits on top.
  */
 function CameraRig({ parallax, overlay }: { parallax: boolean; overlay: React.RefObject<HTMLDivElement | null> }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
   const invalidate = useThree((s) => s.invalidate)
-  const frame = useRef<{ view: ViewAngles; target: THREE.Vector3; distance: number }>({
+  const timeline = useTimeline()
+  const shots = useRef<{ view: ViewAngles; dispatch: Shot; delivery: Shot }>({
     view: CAMERA.wide,
-    target: CAMERA.target.clone(),
-    distance: CAMERA.distance,
+    dispatch: { target: CAMERA.target.clone(), distance: CAMERA.distance },
+    delivery: { target: CAMERA.target.clone(), distance: CAMERA.distance },
   })
   const pointer = useRef(new THREE.Vector2())
   const smoothed = useRef(new THREE.Vector2())
@@ -107,31 +116,77 @@ function CameraRig({ parallax, overlay }: { parallax: boolean; overlay: React.Re
     camera.updateProjectionMatrix()
 
     const view = viewForAspect(width / height)
-    const items = storyFocus(view, labelUnitPx(overlay.current), width < COMPACT_WIDTH)
+    const unit = labelUnitPx(overlay.current)
+    const compact = width < COMPACT_WIDTH
     const insets = {
       left: width * FRAME_INSETS.left,
       top: height * FRAME_INSETS.top,
       right: width * FRAME_INSETS.right,
       bottom: height * FRAME_INSETS.bottom,
     }
-    const { target, distance } = fitCamera(camera, view, items, width, height, insets)
-    frame.current = { view, target, distance }
+    const dispatch = fitCamera(camera, view, storyFocus(view, unit, compact), width, height, insets)
+    const delivery = fitCamera(camera, view, deliveryFocus(view, unit, compact), width, height, insets)
+    shots.current = { view, dispatch, delivery }
 
-    camera.near = Math.max(1, distance * 0.4)
-    camera.far = distance + 160
+    camera.near = Math.max(1, Math.min(dispatch.distance, delivery.distance) * 0.4)
+    camera.far = Math.max(dispatch.distance, delivery.distance) + 160
     camera.updateProjectionMatrix()
     invalidate()
   }, [camera, size, overlay, invalidate])
 
   const view = useMemo<ViewAngles>(() => ({ azimuth: 0, elevation: 0 }), [])
+  const target = useMemo(() => new THREE.Vector3(), [])
   useFrame((_, delta) => {
     smoothed.current.lerp(pointer.current, 1 - Math.exp(-delta * 2.5))
-    const f = frame.current
-    view.azimuth = f.view.azimuth + smoothed.current.x * 1.6
-    view.elevation = f.view.elevation + smoothed.current.y * 1.0
-    placeCamera(camera, view, f.target, f.distance)
+    const { view: base, dispatch, delivery } = shots.current
+    const k = easeInOutCubic(progress(timeline.current.cycle, CYCLE.dropoff, CYCLE.cameraMove))
+    target.lerpVectors(dispatch.target, delivery.target, k)
+    view.azimuth = base.azimuth + smoothed.current.x * 1.6
+    view.elevation = base.elevation + smoothed.current.y * 1.0
+    placeCamera(camera, view, target, lerp(dispatch.distance, delivery.distance, k))
   })
   return null
+}
+
+/**
+ * Full-frame fade to the page colour. It closes at the end of each loop so
+ * the bike, camera and markers reset unseen, then lifts as the intro begins.
+ */
+function Curtain({ color }: { color: string }) {
+  const timeline = useTimeline()
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: 0 } },
+        vertexShader: /* glsl */ `
+          void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uAlpha;
+          void main() {
+            gl_FragColor = vec4(uColor, uAlpha);
+            #include <colorspace_fragment>
+          }
+        `,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    [color],
+  )
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(() => {
+    const { loop, cycle } = timeline.current
+    const closing = easeInOutCubic(progress(cycle, CYCLE.curtain, CYCLE.curtainDuration))
+    const opening = 1 - easeOutCubic(progress(loop, 0, 0.7))
+    material.uniforms.uAlpha.value = Math.max(closing, opening)
+  })
+  return (
+    <mesh material={material} frustumCulled={false} renderOrder={1000}>
+      <planeGeometry args={[2, 2]} />
+    </mesh>
+  )
 }
 
 interface Panel {
@@ -220,9 +275,8 @@ export function DeliveryScene({ theme, staticTime, parallax, overlay }: Delivery
   // offscreen passes (the contact shadow) from starting fully "shadowed".
   useLayoutEffect(() => gl.setClearColor(palette.background, 0), [gl, palette])
   const shared = useMemo(() => createSharedUniforms(palette.background), [palette])
-  const clock = useRef<TimelineState>({ total: 0, cycle: -INTRO_DURATION })
+  const clock = useRef<TimelineState>({ total: 0, loop: 0, cycle: -INTRO_DURATION })
   const [phase, setPhase] = useState<Phase>('intro')
-  const bikePosition = useMemo<[number, number, number]>(() => [BIKE.position[0], 0, BIKE.position[1]], [])
   const bike = useRef<THREE.Group>(null)
 
   return (
@@ -237,19 +291,15 @@ export function DeliveryScene({ theme, staticTime, parallax, overlay }: Delivery
       <NeighborhoodMarkers palette={palette} shared={shared} />
       <DispatchMarkers palette={palette} shared={shared} />
       <Route palette={palette} shared={shared} />
+      <DeliveryRoute palette={palette} shared={shared} />
 
-      <Motorcycle
-        ref={bike}
-        position={bikePosition}
-        heading={BIKE.heading}
-        scale={BIKE.scale}
-        additiveGlow={palette.additiveGlow}
-      />
+      <Motorcycle ref={bike} scale={BIKE.scale} additiveGlow={palette.additiveGlow} />
+      {/* Square, so it covers the bike at any heading; offset away from the key light. */}
       <ContactShadow
         caster={bike}
-        position={[BIKE.position[0] + 1, 0.01, BIKE.position[1]]}
+        offset={[1, 0.01, 0]}
         width={15}
-        depth={10}
+        depth={15}
         far={6}
         blur={2.5}
         skew={[0.42, 0.12]}
@@ -258,8 +308,9 @@ export function DeliveryScene({ theme, staticTime, parallax, overlay }: Delivery
       />
 
       <OverlayContext.Provider value={overlay}>
-        <Labels phase={phase} />
+        <Labels phase={phase} bike={bike} />
       </OverlayContext.Provider>
+      <Curtain color={palette.background} />
     </TimelineContext.Provider>
   )
 }

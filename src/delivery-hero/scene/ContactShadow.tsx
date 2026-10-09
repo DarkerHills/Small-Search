@@ -5,6 +5,10 @@ import * as THREE from 'three'
 /*
  * Soft contact shadow, baked from below.
  *
+ * Follows its caster and re-bakes only when the caster's silhouette changes
+ * (signalled by `caster.userData.poseVersion`), so a parked object costs one
+ * bake and a moving one a bake per frame.
+ *
  * Renders the casters' depth from a camera looking up from the ground, turns
  * nearness-to-ground into opacity, then blurs it at two scales: a tight
  * contact shadow under the tyres and a wide, soft occlusion under the body.
@@ -48,8 +52,8 @@ const SHADOW_CASTER_LAYER = 1
 export interface ContactShadowProps {
   /** Subtree that casts the shadow. Descendants with `userData.noShadow` are skipped. */
   caster: React.RefObject<THREE.Object3D | null>
-  /** Centre of the shadow on the ground. */
-  position: [number, number, number]
+  /** Shadow centre relative to the caster's position; y is the height above the ground. */
+  offset?: [number, number, number]
   /** World-space size of the shadow area along X. */
   width: number
   /** World-space size of the shadow area along Z. */
@@ -60,8 +64,6 @@ export interface ContactShadowProps {
   opacity?: number
   color?: string
   resolution?: number
-  /** How many frames to re-bake for; the default bakes once for static casters. */
-  frames?: number
   /**
    * Ground offset per unit of height (x, z): tilts the projection so taller
    * parts cast further from the light, like a soft key-light shadow.
@@ -71,7 +73,7 @@ export interface ContactShadowProps {
 
 export function ContactShadow({
   caster,
-  position,
+  offset = [0, 0.01, 0],
   width,
   depth,
   far,
@@ -79,7 +81,6 @@ export function ContactShadow({
   opacity = 0.6,
   color = '#000000',
   resolution = 512,
-  frames = 1,
   skew = [0, 0],
 }: ContactShadowProps) {
   const [skewX, skewZ] = skew
@@ -176,9 +177,10 @@ export function ContactShadow({
     }
   }, [width, depth, far, resolution, color, opacity, skewX, skewZ])
 
-  // Bake count is tracked per resource set, so a rebuild always re-bakes,
+  // What was last baked: a rebuild or a new caster pose triggers a fresh bake,
   // even in on-demand rendering where no further frames may follow.
-  const bake = useRef<{ resources: typeof r | null; count: number }>({ resources: null, count: 0 })
+  const baked = useRef<{ resources: typeof r | null; version: unknown }>({ resources: null, version: undefined })
+  const casterPosition = useMemo(() => new THREE.Vector3(), [])
 
   useEffect(() => {
     invalidate()
@@ -194,15 +196,21 @@ export function ContactShadow({
   }, [r, invalidate])
 
   useFrame(() => {
-    if (bake.current.resources !== r) bake.current = { resources: r, count: 0 }
-    if (bake.current.count >= frames || !mesh.current || !caster.current) return
-    bake.current.count++
+    const c = caster.current
+    if (!c || !mesh.current) return
+    const version = c.userData.poseVersion ?? 0
+    if (baked.current.resources === r && baked.current.version === version) return
+    baked.current = { resources: r, version }
 
-    caster.current.traverse((o) => {
+    c.traverse((o) => {
       if (!o.userData.noShadow) o.layers.enable(SHADOW_CASTER_LAYER)
     })
-
-    r.camera.position.set(position[0], position[1], position[2])
+    c.updateWorldMatrix(true, false)
+    c.getWorldPosition(casterPosition)
+    const x = casterPosition.x + offset[0]
+    const z = casterPosition.z + offset[2]
+    mesh.current.position.set(x, offset[1], z)
+    r.camera.position.set(x, offset[1], z)
     r.camera.updateMatrixWorld()
 
     const prevTarget = gl.getRenderTarget()
@@ -249,7 +257,7 @@ export function ContactShadow({
   }, -0.5)
 
   return (
-    <mesh ref={mesh} position={position} rotation={[-Math.PI / 2, 0, 0]} material={r.display} renderOrder={1}>
+    <mesh ref={mesh} rotation={[-Math.PI / 2, 0, 0]} material={r.display} renderOrder={1}>
       <planeGeometry args={[width, depth]} />
     </mesh>
   )

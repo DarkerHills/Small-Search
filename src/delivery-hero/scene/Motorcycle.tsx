@@ -1,8 +1,9 @@
 import { RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { forwardRef, memo, useEffect, useMemo, useRef } from 'react'
+import { forwardRef, memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { PARKED_STEER, TURN_END_TIME, bikePoseAt, createBikePose } from '../config/ride'
 import { CYCLE } from '../config/timeline'
 import { envelope } from '../lib/math'
 import { useTimeline } from '../lib/timelineContext'
@@ -12,15 +13,19 @@ import { createBrandTexture, createMarkTexture } from './brandTexture'
  * A commuter delivery motorcycle built from primitives, modelled in metres
  * with real proportions (≈1.30 m wheelbase, 0.62 m wheels, 24° rake).
  *
- * Local axes: +X forward, +Y up, +Z to the rider's right. The bike stands on
- * its side stand, leaning to the left, with the bars turned left.
+ * Local axes: +X forward, +Y up, +Z to the rider's right. Parked, the bike
+ * leans left onto its side stand with the bars turned left; while riding,
+ * the pose comes from `bikePoseAt` (see config/ride.ts).
+ *
+ * Parts that move on their own (steering, wheels, side stand) are separate
+ * merge roots, so they can still turn after the static parts are merged.
  */
 
 type V3 = [number, number, number]
 
 const RAKE = THREE.MathUtils.degToRad(24)
-const STEER = 0.34
-const LEAN = THREE.MathUtils.degToRad(6.5)
+/** How far the side stand swings back and up when tucked away (radians). */
+const STAND_TUCK = 1.5
 const REAR_AXLE: V3 = [-0.64, 0.31, 0]
 const HEAD: V3 = [0.365, 0.9, 0]
 /** Front axle in the steering frame (Y along the steering axis). */
@@ -84,12 +89,15 @@ function useMaterials() {
       emissive: '#ff2a2a',
       emissiveIntensity: 0.15,
     })
-    const indicator = new THREE.MeshStandardMaterial({
-      color: '#6b4416',
-      roughness: 0.3,
-      emissive: '#ff9a1f',
-      emissiveIntensity: 0,
-    })
+    const indicator = () =>
+      new THREE.MeshStandardMaterial({
+        color: '#6b4416',
+        roughness: 0.3,
+        emissive: '#ff9a1f',
+        emissiveIntensity: 0,
+      })
+    const indicatorLeft = indicator()
+    const indicatorRight = indicator()
     const gauge = new THREE.MeshStandardMaterial({
       color: '#0b0d0e',
       roughness: 0.2,
@@ -111,7 +119,8 @@ function useMaterials() {
       plate,
       headlight,
       taillight,
-      indicator,
+      indicatorLeft,
+      indicatorRight,
       gauge,
     }
   }, [])
@@ -279,21 +288,13 @@ function Wheel({ m, front }: { m: Materials; front?: boolean }) {
       </mesh>
       {front ? (
         <>
-          {/* Brake disc + teal caliper on the left */}
+          {/* Brake disc on the left (its caliper sits on the fork) */}
           <mesh material={m.chrome} position={[0, 0, -0.058]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.122, 0.122, 0.005, 48]} />
           </mesh>
           <mesh material={m.metalDark} position={[0, 0, -0.06]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.065, 0.065, 0.008, 24]} />
           </mesh>
-          <RoundedBox
-            args={[0.1, 0.055, 0.04]}
-            radius={0.015}
-            smoothness={3}
-            material={m.teal}
-            position={[-0.075, 0.075, -0.07]}
-            rotation={[0, 0, 0.7]}
-          />
         </>
       ) : (
         <>
@@ -332,7 +333,15 @@ function Fender({
   )
 }
 
-function FrontEnd({ m }: { m: Materials }) {
+function FrontEnd({
+  m,
+  steerRef,
+  spinRef,
+}: {
+  m: Materials
+  steerRef: RefObject<THREE.Group | null>
+  spinRef: RefObject<THREE.Group | null>
+}) {
   const barPoints: V3[] = [
     [-0.06, 0.13, -0.36],
     [-0.01, 0.15, -0.24],
@@ -342,7 +351,8 @@ function FrontEnd({ m }: { m: Materials }) {
   ]
   return (
     <group position={HEAD} rotation={[0, 0, RAKE]}>
-      <group rotation={[0, STEER, 0]}>
+      {/* Turns around the steering axis */}
+      <group ref={steerRef} rotation={[0, PARKED_STEER, 0]} userData={{ mergeRoot: true }}>
         {/* Head tube */}
         <mesh material={m.paint} position={[0, -0.04, 0]}>
           <cylinderGeometry args={[0.036, 0.036, 0.2, 20]} />
@@ -375,10 +385,20 @@ function FrontEnd({ m }: { m: Materials }) {
           position={[0.02, 0.075, 0]}
         />
 
-        {/* Front wheel + fender (kept upright relative to the fork) */}
+        {/* Front wheel (spins), fender and teal brake caliper (fixed to the fork) */}
         <group position={FORK_AXLE} rotation={[0, 0, -RAKE]}>
-          <Wheel m={m} front />
+          <group ref={spinRef} userData={{ mergeRoot: true }}>
+            <Wheel m={m} front />
+          </group>
           <Fender radius={0.33} width={0.12} from={Math.PI - 0.85} to={Math.PI + 0.75} material={m.paint} />
+          <RoundedBox
+            args={[0.1, 0.055, 0.04]}
+            radius={0.015}
+            smoothness={3}
+            material={m.teal}
+            position={[-0.075, 0.075, -0.07]}
+            rotation={[0, 0, 0.7]}
+          />
         </group>
 
         {/* Headlight: shell, chrome bezel, lens */}
@@ -401,7 +421,11 @@ function FrontEnd({ m }: { m: Materials }) {
                 radius={0.007}
                 material={m.matte}
               />
-              <mesh material={m.indicator} position={[0.0, -0.04, z]} rotation={[0, 0, Math.PI / 2]}>
+              <mesh
+                material={z < 0 ? m.indicatorLeft : m.indicatorRight}
+                position={[0.0, -0.04, z]}
+                rotation={[0, 0, Math.PI / 2]}
+              >
                 <capsuleGeometry args={[0.02, 0.035, 6, 12]} />
               </mesh>
             </group>
@@ -506,14 +530,21 @@ function Frame({ m }: { m: Materials }) {
           </mesh>
         </group>
       ))}
-      {/* Side stand (left) */}
-      <Rod from={[-0.05, 0.3, -0.1]} to={[-0.3, 0.036, -0.27]} radius={0.014} material={m.matte} />
-      <RoundedBox args={[0.07, 0.012, 0.045]} radius={0.004} material={m.matte} position={[-0.3, 0.032, -0.27]} />
       {/* Foot pegs + gear lever */}
       {[-1, 1].map((s) => (
         <Rod key={s} from={[-0.04, 0.3, s * 0.12]} to={[-0.04, 0.3, s * 0.25]} radius={0.017} material={m.rubber} />
       ))}
       <Rod from={[0.02, 0.32, -0.15]} to={[0.17, 0.28, -0.16]} radius={0.008} material={m.chrome} />
+    </group>
+  )
+}
+
+/** Side stand on the left, pivoting at the frame; tucks back and up while riding. */
+function SideStand({ m, standRef }: { m: Materials; standRef: RefObject<THREE.Group | null> }) {
+  return (
+    <group ref={standRef} position={[-0.05, 0.3, -0.1]} userData={{ mergeRoot: true }}>
+      <Rod from={[0, 0, 0]} to={[-0.25, -0.264, -0.17]} radius={0.014} material={m.matte} />
+      <RoundedBox args={[0.07, 0.012, 0.045]} radius={0.004} material={m.matte} position={[-0.25, -0.268, -0.17]} />
     </group>
   )
 }
@@ -753,13 +784,18 @@ function DeliveryBox({ m }: { m: Materials }) {
   )
 }
 
-/** Soft cone of light on the ground in front of the bike; faded in when the rider is assigned. */
+/**
+ * Soft cone of light on the ground ahead of the bike, faded in when the rider
+ * is assigned. Its group pivots at the front axle and follows the steering.
+ */
 function HeadlightBeam({
   additive,
   materialRef,
+  groupRef,
 }: {
   additive: boolean
-  materialRef: React.RefObject<THREE.ShaderMaterial | null>
+  materialRef: RefObject<THREE.ShaderMaterial | null>
+  groupRef: RefObject<THREE.Group | null>
 }) {
   const material = useMemo(
     () =>
@@ -790,50 +826,57 @@ function HeadlightBeam({
       }),
     [additive],
   )
+  useEffect(() => () => material.dispose(), [material])
   return (
-    <mesh
-      material={material}
-      ref={(mesh) => {
-        materialRef.current = mesh ? material : null
-      }}
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[1.55, 0.004, -0.42]}
-      userData={{ noShadow: true }}
-    >
-      <planeGeometry args={[1.9, 1.3]} />
-    </mesh>
+    <group ref={groupRef} position={[0.66, 0, 0]}>
+      <mesh
+        material={material}
+        ref={(mesh) => {
+          materialRef.current = mesh ? material : null
+        }}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0.89, 0.004, 0]}
+        userData={{ noShadow: true }}
+      >
+        <planeGeometry args={[1.9, 1.3]} />
+      </mesh>
+    </group>
   )
 }
 
-/**
- * Collapses every static mesh under `root` into one mesh per material
- * (~130 draw calls → ~16). Lights still animate because they animate
- * materials, not meshes. Source meshes are hidden, not removed, so React
- * keeps ownership of them.
- */
+/** Meshes under `node` that belong to it, stopping at nested merge roots. */
+function collectMeshes(node: THREE.Object3D, out: THREE.Mesh[]) {
+  for (const child of node.children) {
+    if (child.userData.mergeRoot) continue
+    const mesh = child as THREE.Mesh
+    if (mesh.isMesh && mesh.visible && !mesh.userData.noMerge && !Array.isArray(mesh.material)) out.push(mesh)
+    collectMeshes(child, out)
+  }
+}
+
+/** Collapses the meshes that belong to `root` into one mesh per material, in root space. */
 function mergeByMaterial(root: THREE.Object3D) {
-  root.updateWorldMatrix(true, true)
   const toRoot = root.matrixWorld.clone().invert()
   const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>()
   const sources: THREE.Mesh[] = []
+  const meshes: THREE.Mesh[] = []
+  collectMeshes(root, meshes)
 
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh || !mesh.visible || mesh.userData.noMerge || Array.isArray(mesh.material)) return
+  for (const mesh of meshes) {
     const src = mesh.geometry
+    const attributes = (['position', 'normal', 'uv'] as const).map((name) => src.getAttribute(name))
+    if (attributes.some((a) => !a)) continue // unusual geometry stays its own draw call
     const g = new THREE.BufferGeometry()
-    for (const name of ['position', 'normal', 'uv'] as const) {
-      const attr = src.getAttribute(name)
-      if (!attr) return // leave unusual geometry as its own draw call
-      g.setAttribute(name, attr.clone())
-    }
+    g.setAttribute('position', attributes[0]!.clone())
+    g.setAttribute('normal', attributes[1]!.clone())
+    g.setAttribute('uv', attributes[2]!.clone())
     g.setIndex(src.index ? src.index.clone() : [...Array(src.getAttribute('position').count).keys()])
     g.applyMatrix4(toRoot.clone().multiply(mesh.matrixWorld))
-    const list = buckets.get(mesh.material) ?? []
+    const list = buckets.get(mesh.material as THREE.Material) ?? []
     list.push(g)
-    buckets.set(mesh.material, list)
+    buckets.set(mesh.material as THREE.Material, list)
     sources.push(mesh)
-  })
+  }
 
   const merged: THREE.Mesh[] = []
   buckets.forEach((geometries, material) => {
@@ -856,23 +899,47 @@ function mergeByMaterial(root: THREE.Object3D) {
   }
 }
 
+/**
+ * Merges the static parts of the bike and, separately, each part that moves
+ * on its own (marked `userData.mergeRoot`): ~130 draw calls become ~35.
+ * Source meshes are hidden, not removed, so React keeps ownership of them.
+ */
+function mergeParts(root: THREE.Object3D) {
+  root.updateWorldMatrix(true, true)
+  const roots: THREE.Object3D[] = [root]
+  root.traverse((o) => {
+    if (o !== root && o.userData.mergeRoot) roots.push(o)
+  })
+  const undo = roots.map(mergeByMaterial)
+  return () => undo.forEach((u) => u())
+}
+
 export interface MotorcycleProps {
-  position: [number, number, number]
-  heading: number
   scale: number
   additiveGlow: boolean
 }
 
 /**
- * The motorcycle "wakes" when a rider is assigned: headlight, tail light and
- * gauge glow up, indicators give two blinks, and a soft beam falls on the street.
+ * The motorcycle wakes when a rider is assigned (headlight, tail light and
+ * gauge glow up, hazards blink twice, a soft beam falls on the street), then
+ * rides to the drop-off: it signals right, pulls away, leans through the turn,
+ * stops at the customer's door and drops its side stand.
  */
 export const Motorcycle = memo(
-  forwardRef<THREE.Group, MotorcycleProps>(function Motorcycle({ position, heading, scale, additiveGlow }, ref) {
+  forwardRef<THREE.Group, MotorcycleProps>(function Motorcycle({ scale, additiveGlow }, ref) {
     const m = useMaterials()
     const timeline = useTimeline()
-    const beam = useRef<THREE.ShaderMaterial | null>(null)
+    const root = useRef<THREE.Group | null>(null)
+    const lean = useRef<THREE.Group>(null)
     const body = useRef<THREE.Group>(null)
+    const steer = useRef<THREE.Group | null>(null)
+    const frontSpin = useRef<THREE.Group | null>(null)
+    const rearSpin = useRef<THREE.Group>(null)
+    const stand = useRef<THREE.Group | null>(null)
+    const beamGroup = useRef<THREE.Group | null>(null)
+    const beam = useRef<THREE.ShaderMaterial | null>(null)
+    const pose = useMemo(createBikePose, [])
+    const lastSignature = useRef(NaN)
 
     useEffect(
       () => () => {
@@ -884,7 +951,7 @@ export const Motorcycle = memo(
     // Merge on the first frame, once React has attached every part.
     const unmerge = useRef<(() => void) | null>(null)
     useFrame(() => {
-      if (!unmerge.current && body.current) unmerge.current = mergeByMaterial(body.current)
+      if (!unmerge.current && body.current) unmerge.current = mergeParts(body.current)
     }, -2)
     useEffect(
       () => () => {
@@ -894,31 +961,69 @@ export const Motorcycle = memo(
       [],
     )
 
+    // Pose: runs after the timeline and before the contact shadow bakes.
     useFrame(() => {
+      const r = root.current
+      if (!r) return
       const t = timeline.current.cycle
-      const on = envelope(t, CYCLE.assigned, 0.6, CYCLE.outro, 0.8)
+      bikePoseAt(t, pose)
+      r.position.set(pose.x, 0, pose.z)
+      r.rotation.y = pose.heading
+      if (lean.current) lean.current.rotation.x = pose.lean
+      if (steer.current) steer.current.rotation.y = pose.steer
+      if (frontSpin.current) frontSpin.current.rotation.z = -pose.wheel
+      if (rearSpin.current) rearSpin.current.rotation.z = -pose.wheel
+      if (stand.current) stand.current.rotation.z = -STAND_TUCK * (1 - pose.stand)
+      if (beamGroup.current) beamGroup.current.rotation.y = pose.steer * 0.9
+
+      // Tell the contact shadow when the silhouette changed.
+      const signature =
+        pose.x + pose.z * 1.7 + pose.heading * 3.1 + pose.lean * 5.3 + pose.steer * 7.9 + pose.stand * 2.3
+      if (Math.abs(signature - lastSignature.current) > 1e-5 || Number.isNaN(lastSignature.current)) {
+        lastSignature.current = signature
+        r.userData.poseVersion = ((r.userData.poseVersion as number | undefined) ?? 0) + 1
+      }
+
+      // Lights: on from assignment until the engine is switched off at the door.
+      const on = envelope(t, CYCLE.assigned, 0.6, CYCLE.arrive + 1.2, 0.8)
       m.headlight.emissiveIntensity = 0.05 + on * 3.2
       m.taillight.emissiveIntensity = 0.15 + on * 2.4
       m.gauge.emissiveIntensity = on * 0.9
-      // Two quick indicator blinks right after assignment.
-      const since = t - CYCLE.assigned
-      const blink = since > 0 && since < 1.2 ? (Math.sin(since * Math.PI * 3.3) > 0 ? 1 : 0) : 0
-      m.indicator.emissiveIntensity = blink * 2.2
       if (beam.current) beam.current.uniforms.uIntensity.value = on
-      // Barely-there idle vibration once the engine is "running".
+
+      // Hazards blink twice on assignment; the right indicator signals the turn.
+      const blinkAt = (since: number) => (Math.sin(since * Math.PI * 3.3) > 0 ? 1 : 0)
+      const sinceAssigned = t - CYCLE.assigned
+      const hazard = sinceAssigned > 0 && sinceAssigned < 1.2 ? blinkAt(sinceAssigned) : 0
+      const sinceSignal = t - (CYCLE.depart - 0.4)
+      const signal = sinceSignal > 0 && t < TURN_END_TIME ? blinkAt(sinceSignal) : 0
+      m.indicatorLeft.emissiveIntensity = hazard * 2.2
+      m.indicatorRight.emissiveIntensity = Math.max(hazard, signal) * 2.2
+
+      // Barely-there idle vibration while the engine is running.
       if (body.current) body.current.position.y = on > 0.01 ? Math.sin(timeline.current.total * 70) * 0.0012 * on : 0
-    })
+    }, -0.8)
 
     return (
-      <group ref={ref} position={position} rotation={[0, heading, 0]} scale={scale}>
-        <HeadlightBeam additive={additiveGlow} materialRef={beam} />
-        <group rotation={[-LEAN, 0, 0]}>
+      <group
+        ref={(g) => {
+          root.current = g
+          if (typeof ref === 'function') ref(g)
+          else if (ref) ref.current = g
+        }}
+        scale={scale}
+      >
+        <HeadlightBeam additive={additiveGlow} materialRef={beam} groupRef={beamGroup} />
+        <group ref={lean}>
           <group ref={body}>
             <group position={REAR_AXLE}>
-              <Wheel m={m} />
+              <group ref={rearSpin} userData={{ mergeRoot: true }}>
+                <Wheel m={m} />
+              </group>
             </group>
-            <FrontEnd m={m} />
+            <FrontEnd m={m} steerRef={steer} spinRef={frontSpin} />
             <Frame m={m} />
+            <SideStand m={m} standRef={stand} />
             <Engine m={m} />
             <Body m={m} />
             <DeliveryBox m={m} />
