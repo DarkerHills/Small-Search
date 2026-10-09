@@ -175,7 +175,7 @@ function QuestionField({ onAsk, busy }: { onAsk: (question: string) => void; bus
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder={focused ? 'Type it here' : ''}
-        className={`w-full rounded-lg bg-surface pr-16 outline-1 -outline-offset-1 outline-fg/15 placeholder:text-fg/40 focus:outline-brand ${row}`}
+        className={`w-full rounded-lg bg-surface pr-16 outline-1 -outline-offset-1 outline-white/10 placeholder:text-fg/40 focus:outline-brand ${row}`}
       />
       {showPrompt && (
         <span
