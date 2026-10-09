@@ -122,3 +122,57 @@ export function MotorcycleIcon(props: IconProps) {
     </svg>
   )
 }
+
+// Line icons for the feature tabs (24px grid, 1.5px stroke).
+function LineIcon({ children, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  )
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <circle cx="10.5" cy="10.5" r="6.25" />
+      <path d="m15.25 15.25 5 5" />
+    </LineIcon>
+  )
+}
+
+export function PinIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <path d="M12 21s-6.75-5.6-6.75-11.25a6.75 6.75 0 0 1 13.5 0C18.75 15.4 12 21 12 21Z" />
+      <circle cx="12" cy="9.75" r="2.5" />
+    </LineIcon>
+  )
+}
+
+export function RouteIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <circle cx="5.75" cy="18" r="2.25" />
+      <circle cx="18.25" cy="6" r="2.25" />
+      <path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7" />
+    </LineIcon>
+  )
+}
+
+export function ChartIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <path d="M4.5 19.5h15M7.5 16.5V12M12 16.5v-9M16.5 16.5v-6" />
+    </LineIcon>
+  )
+}

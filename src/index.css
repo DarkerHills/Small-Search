@@ -391,3 +391,41 @@
     scale: 2.8;
   }
 }
+
+/* Feature tour: gradient layers and feature content cross-fade as the scroll
+   position changes the current feature. The backdrop fades out at the top and
+   bottom so it blends into the sections around it. */
+@layer components {
+  .tour-backdrop {
+    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  }
+
+  .tour-fade {
+    transition:
+      opacity 0.5s ease-out,
+      translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tour-hidden {
+    opacity: 0;
+    translate: 0 12px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .feature-visual {
+    background:
+      radial-gradient(120% 90% at 50% 100%, rgb(var(--accent) / 0.24), transparent 62%),
+      var(--color-sunken);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tour-fade {
+      transition: none;
+    }
+
+    .tour-hidden {
+      translate: none;
+    }
+  }
+}
