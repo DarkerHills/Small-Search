@@ -3,7 +3,7 @@ import { createRandom } from '../lib/math'
 import { createLayoutCameras } from './camera'
 
 /**
- * The abstract city: a street grid loosely modelled on central Abuja, with one
+ * The abstract city: a street grid standing in for central Port Harcourt, with one
  * curved boulevard that the delivery route follows. World units are arbitrary;
  * the map lies on the XZ plane (Y is up).
  */
@@ -36,6 +36,9 @@ const BEND_RADIUS = 3.6
 const BEND_CORNER: Vec2 = [-7, -2]
 const BEND_CENTER: Vec2 = [BEND_CORNER[0] + BEND_RADIUS, BEND_CORNER[1] + BEND_RADIUS]
 
+/** The street the motorcycle takes north to the drop-off. */
+const DELIVERY_STREET_X = 7.5
+
 /** Constant-z streets (run along X) and constant-x streets (run along Z). */
 const STREETS_Z = [-22, -14.5, -9, -2, 4, 10, 16.5, 23]
 const STREETS_X = [-21, -14, -7, -1, 7.5, 21]
@@ -56,8 +59,9 @@ export const ROAD_SEGMENTS: RoadSegment[] = [
   ...STREETS_X.filter((x) => x !== -7).map<RoadSegment>((x) => ({
     a: [x, -FAR],
     b: [x, FAR],
-    halfWidth: MINOR,
-    major: false,
+    // The delivery street is as wide as the boulevard so the motorcycle fits.
+    halfWidth: x === DELIVERY_STREET_X ? MAJOR : MINOR,
+    major: x === DELIVERY_STREET_X,
   })),
 ]
 
@@ -79,11 +83,16 @@ export interface Neighborhood {
   position: Vec2
 }
 
+/** Where the motorcycle stops, on the delivery street in GRA. */
+export const DROPOFF_STOP: Vec2 = [DELIVERY_STREET_X, -10.5]
+/** The drop-off pin: the customer's door, beside the road so the parked bike never covers it. */
+export const DROPOFF: Vec2 = [10.3, -10.5]
+
 export const NEIGHBORHOODS: Neighborhood[] = [
-  { name: 'Jabi', position: [-1, 10] },
-  { name: 'Maitama', position: [-1, -14.5] },
-  { name: 'Wuse', position: [-1, 4] },
-  { name: 'Garki', position: [7.5, 10] },
+  { name: 'Rumuola', position: [-1, 10] },
+  { name: 'GRA', position: [-1, -14.5] },
+  { name: 'Diobu', position: [-1, 4] },
+  { name: 'Trans-Amadi', position: [7.5, 10] },
 ]
 
 /** Idle riders that light up while the network searches; the last one is selected. */
@@ -117,6 +126,33 @@ export function buildRoutePoints(): THREE.Vector3[] {
     )
   }
   pts.push(new THREE.Vector3(RIDER_POINT[0], y, RIDER_POINT[1]))
+  return pts
+}
+
+/** The motorcycle turns from the boulevard onto the delivery street with this radius. */
+const RIDE_TURN_RADIUS = 2.6
+
+/**
+ * The motorcycle's ride from where it is parked to the drop-off: west along
+ * the boulevard, a right turn, then north. Returned as dense points for a
+ * smooth arc-length curve.
+ */
+export function buildRidePoints(): THREE.Vector3[] {
+  const r = RIDE_TURN_RADIUS
+  const x0 = DELIVERY_STREET_X
+  const z0 = -2
+  const pts: THREE.Vector3[] = [new THREE.Vector3(BIKE.position[0], 0, BIKE.position[1])]
+  // Ease from the parking spot onto the centre of the boulevard.
+  pts.push(new THREE.Vector3(BIKE.position[0] - 1.2, 0, z0 - 0.06))
+  for (let x = BIKE.position[0] - 2.4; x > x0 + r; x -= 0.5) pts.push(new THREE.Vector3(x, 0, z0))
+  const cx = x0 + r
+  const cz = z0 - r
+  for (let i = 0; i <= 24; i++) {
+    const a = Math.PI / 2 + (i / 24) * (Math.PI / 2)
+    pts.push(new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r))
+  }
+  for (let z = cz - 0.5; z > DROPOFF_STOP[1]; z -= 0.5) pts.push(new THREE.Vector3(x0, 0, z))
+  pts.push(new THREE.Vector3(DROPOFF_STOP[0], 0, DROPOFF_STOP[1]))
   return pts
 }
 
@@ -182,6 +218,7 @@ interface Keepout {
 
 const KEEPOUTS: Keepout[] = [
   { x: VENDOR[0], z: VENDOR[1], r: 2.4 },
+  { x: DROPOFF[0], z: DROPOFF[1], r: 1.9 },
   { x: RIDER_POINT[0], z: RIDER_POINT[1], r: 2.4 },
   { x: BIKE.position[0], z: BIKE.position[1], r: 5.8 },
   ...NEIGHBORHOODS.map((n) => ({ x: n.position[0], z: n.position[1], r: 1.6 })),
@@ -202,6 +239,11 @@ function visibilityProbes(): THREE.Vector3[] {
   }
   marker(VENDOR, 2.4)
   marker(RIDER_POINT, 2.4)
+  marker(DROPOFF, 2.4)
+  // The motorcycle along its ride (centre line, up to the top of the box).
+  for (const p of buildRidePoints()) {
+    for (const y of [0, 1.8, 3.6, 5]) probes.push(new THREE.Vector3(p.x, y, p.z))
+  }
   NEIGHBORHOODS.forEach((n) => marker(n.position, 1.6))
   CANDIDATE_RIDERS.forEach((c) => marker(c, 0.2))
   // Motorcycle: a box roughly 2.1 × 1.45 × 0.8 m scaled into the scene.
@@ -258,9 +300,13 @@ function occludesFrom(b: Building, height: number, camera: THREE.Camera, project
   return false
 }
 
+/** Half-width of the strip kept free of buildings along the ride (the bike is ≈2.9 wide). */
+const RIDE_CORRIDOR = 2.1
+
 /** Generates the procedural city: blocks between streets subdivided into lots. */
 export function generateBuildings(seed = 7): Building[] {
   const rand = createRandom(seed)
+  const ride = buildRidePoints()
   const probes = visibilityProbes()
   const views: LayoutView[] = createLayoutCameras().map((camera) => ({
     camera,
@@ -300,11 +346,10 @@ export function generateBuildings(seed = 7): Building[] {
       height: 0,
     }
     if (!footprintClear(b, 0.28)) return
-    for (const k of KEEPOUTS) {
-      const dx = Math.max(Math.abs(b.x - k.x) - b.hx, 0)
-      const dz = Math.max(Math.abs(b.z - k.z) - b.hz, 0)
-      if (Math.hypot(dx, dz) < k.r) return
-    }
+    const clearance = (x: number, z: number) =>
+      Math.hypot(Math.max(Math.abs(b.x - x) - b.hx, 0), Math.max(Math.abs(b.z - z) - b.hz, 0))
+    if (KEEPOUTS.some((k) => clearance(k.x, k.z) < k.r)) return
+    if (ride.some((p) => clearance(p.x, p.z) < RIDE_CORRIDOR)) return
 
     // Taller towards the far side of the map, like a skyline behind the action.
     const depthBias = THREE.MathUtils.clamp((-(b.x + b.z) + 10) / 34, 0, 1)

@@ -58,6 +58,8 @@ export function createRouteMaterial(palette: ScenePalette, shared: SharedUniform
       uHead: { value: 0 },
       /** Brightness of the travelling head highlight, 0..1. */
       uHeadGlow: { value: 0 },
+      /** Arc length already travelled; that part of the route dims. */
+      uPassed: { value: 0 },
       uOpacity: { value: 1 },
     },
     vertexShader: /* glsl */ `
@@ -84,6 +86,7 @@ export function createRouteMaterial(palette: ScenePalette, shared: SharedUniform
       uniform float uCore;
       uniform float uHead;
       uniform float uHeadGlow;
+      uniform float uPassed;
       uniform float uOpacity;
       varying float vDist;
       varying float vSide;
@@ -111,6 +114,8 @@ export function createRouteMaterial(palette: ScenePalette, shared: SharedUniform
         col = mix(col, vec3(1.0), bead * 0.85);
         a = max(a, bead);
 
+        // Travelled road fades back so the remaining route reads clearly.
+        a *= mix(0.28, 1.0, smoothstep(uPassed - 0.6, uPassed, vDist));
         a *= uOpacity * vignette();
         if (a < 0.002) discard;
         gl_FragColor = vec4(col, a);
