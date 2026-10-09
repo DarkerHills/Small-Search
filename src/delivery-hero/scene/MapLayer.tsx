@@ -13,6 +13,7 @@ import {
   generateBuildings,
   type Vec2,
 } from '../config/cityLayout'
+import { LABEL_HEIGHT, ORDER_LABEL_HEIGHT, RIDER_LABEL_HEIGHT } from '../config/framing'
 import type { ScenePalette } from '../config/theme'
 import { CYCLE } from '../config/timeline'
 import { easeInOutCubic, easeOutBack, easeOutCubic, envelope, progress } from '../lib/math'
@@ -24,10 +25,6 @@ import { type MarkerStyle, createMarkerMaterial } from '../shaders/markerMateria
 import { createRouteGeometry, createRouteMaterial } from '../shaders/routeMaterial'
 import { buildCityGeometry } from './cityGeometry'
 
-/** Height at which floating labels sit above their marker. */
-export const LABEL_HEIGHT = 1.35
-/** The rider card floats a little higher so it clears the incoming route. */
-export const RIDER_LABEL_HEIGHT = LABEL_HEIGHT + 1
 
 interface LayerProps {
   palette: ScenePalette
@@ -368,7 +365,7 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
         points={[VENDOR]}
         palette={palette}
         shared={shared}
-        height={LABEL_HEIGHT + 0.6}
+        height={ORDER_LABEL_HEIGHT}
         opacity={({ cycle }) => envelope(cycle, CYCLE.order + 0.15, 0.4, CYCLE.outro, 0.5)}
       />
       <LeaderLines

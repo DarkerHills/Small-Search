@@ -1,8 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { CAMERA, cameraPosition } from '../config/camera'
+import { CAMERA, fitCamera, placeCamera, viewForAspect, type ViewAngles } from '../config/camera'
 import { BIKE } from '../config/cityLayout'
+import { storyFocus } from '../config/framing'
 import { PALETTES, type DeliveryTheme } from '../config/theme'
 import { INTRO_DURATION, cycleTimeAt, phaseAt, type Phase } from '../config/timeline'
 import { easeOutCubic, lerp, progress } from '../lib/math'
@@ -61,9 +62,30 @@ function TimelineDriver({
   return null
 }
 
-function CameraRig({ parallax }: { parallax: boolean }) {
+/** Space kept clear at each edge (fraction of the frame), so the story stays out of the vignette. */
+const FRAME_INSETS = { left: 0.08, top: 0.07, right: 0.06, bottom: 0.08 }
+/** Matches the `@container (max-width: 640px)` compact card styles. */
+const COMPACT_WIDTH = 640
+
+/** Label font size in px, as resolved by CSS on the overlay (see `--dn-unit`). */
+function labelUnitPx(overlay: HTMLElement | null) {
+  const px = overlay ? parseFloat(getComputedStyle(overlay).fontSize) : NaN
+  return Number.isFinite(px) ? px : 12
+}
+
+/**
+ * Frames the story for the current canvas size (see `fitCamera`) and adds a
+ * gentle pointer-driven drift around that framing.
+ */
+function CameraRig({ parallax, overlay }: { parallax: boolean; overlay: React.RefObject<HTMLDivElement | null> }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
+  const invalidate = useThree((s) => s.invalidate)
+  const frame = useRef<{ view: ViewAngles; target: THREE.Vector3; distance: number }>({
+    view: CAMERA.wide,
+    target: CAMERA.target.clone(),
+    distance: CAMERA.distance,
+  })
   const pointer = useRef(new THREE.Vector2())
   const smoothed = useRef(new THREE.Vector2())
 
@@ -77,21 +99,37 @@ function CameraRig({ parallax }: { parallax: boolean }) {
     return () => window.removeEventListener('pointermove', onMove)
   }, [parallax])
 
-  // Keep the framing when the container is narrower than 16:9.
   useLayoutEffect(() => {
-    const aspect = size.width / Math.max(size.height, 1)
-    camera.fov = CAMERA.fov * Math.max(1, Math.pow(CAMERA.aspect / aspect, 0.85))
-    camera.near = 10
-    camera.far = 200
+    const { width, height } = size
+    if (width < 2 || height < 2) return
+    camera.fov = CAMERA.fov
+    camera.aspect = width / height
     camera.updateProjectionMatrix()
-  }, [camera, size])
 
-  const target = useMemo(() => new THREE.Vector3(), [])
+    const view = viewForAspect(width / height)
+    const items = storyFocus(view, labelUnitPx(overlay.current), width < COMPACT_WIDTH)
+    const insets = {
+      left: width * FRAME_INSETS.left,
+      top: height * FRAME_INSETS.top,
+      right: width * FRAME_INSETS.right,
+      bottom: height * FRAME_INSETS.bottom,
+    }
+    const { target, distance } = fitCamera(camera, view, items, width, height, insets)
+    frame.current = { view, target, distance }
+
+    camera.near = Math.max(1, distance * 0.4)
+    camera.far = distance + 160
+    camera.updateProjectionMatrix()
+    invalidate()
+  }, [camera, size, overlay, invalidate])
+
+  const view = useMemo<ViewAngles>(() => ({ azimuth: 0, elevation: 0 }), [])
   useFrame((_, delta) => {
     smoothed.current.lerp(pointer.current, 1 - Math.exp(-delta * 2.5))
-    cameraPosition(CAMERA.azimuth + smoothed.current.x * 1.6, CAMERA.elevation + smoothed.current.y * 1.0, target)
-    camera.position.copy(target)
-    camera.lookAt(CAMERA.target)
+    const f = frame.current
+    view.azimuth = f.view.azimuth + smoothed.current.x * 1.6
+    view.elevation = f.view.elevation + smoothed.current.y * 1.0
+    placeCamera(camera, view, f.target, f.distance)
   })
   return null
 }
@@ -110,7 +148,7 @@ const STUDIO_PANELS: Panel[] = [
   { size: [10, 6], position: [0, 6, 0], rotation: [Math.PI / 2, 0, 0], intensity: 2.2 },
   { size: [8, 1.2], position: [-6, 2, 2], rotation: [0, Math.PI / 2, 0], intensity: 1.6 },
   { size: [6, 0.8], position: [5, 1.5, -4], rotation: [0, -Math.PI / 3, 0], intensity: 1.2 },
-  { size: [2.5, 2.5], position: [4, 2, 5], intensity: 0.8, color: '#22D3AE', ring: true },
+  { size: [2.5, 2.5], position: [4, 2, 5], intensity: 0.8, color: '#45CCA7', ring: true },
   { size: [10, 2], position: [0, -3, 6], intensity: 0.5, color: '#fff1dc' },
 ]
 
@@ -191,7 +229,7 @@ export function DeliveryScene({ theme, staticTime, parallax, overlay }: Delivery
     <TimelineContext.Provider value={clock}>
       <color attach="background" args={[palette.background]} />
       <TimelineDriver clock={clock} shared={shared} staticTime={staticTime} onPhase={setPhase} />
-      <CameraRig parallax={parallax && staticTime === undefined} />
+      <CameraRig parallax={parallax && staticTime === undefined} overlay={overlay} />
       <Lighting theme={theme} />
 
       <Ground palette={palette} shared={shared} />

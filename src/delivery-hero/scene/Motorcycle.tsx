@@ -48,11 +48,11 @@ function useMaterials() {
     const aluminium = new THREE.MeshStandardMaterial({ color: '#b4bac2', roughness: 0.3, metalness: 0.95 })
     const chrome = new THREE.MeshStandardMaterial({ color: '#e4e8ec', roughness: 0.12, metalness: 1 })
     const teal = new THREE.MeshPhysicalMaterial({
-      color: '#0C9F83',
+      color: '#37A386',
       roughness: 0.32,
       metalness: 0.2,
       clearcoat: 0.8,
-      emissive: '#0C9F83',
+      emissive: '#45CCA7',
       emissiveIntensity: 0.12,
     })
     const seat = new THREE.MeshPhysicalMaterial({
@@ -93,7 +93,7 @@ function useMaterials() {
     const gauge = new THREE.MeshStandardMaterial({
       color: '#0b0d0e',
       roughness: 0.2,
-      emissive: '#22D3AE',
+      emissive: '#45CCA7',
       emissiveIntensity: 0,
     })
     return {

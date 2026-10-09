@@ -1,8 +1,10 @@
 import { Html } from '@react-three/drei'
-import { createContext, useContext, type ReactNode, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { createContext, useContext, useRef, type ReactNode, type RefObject } from 'react'
+import * as THREE from 'three'
 import { NEIGHBORHOODS, RIDER_POINT, VENDOR, type Vec2 } from '../config/cityLayout'
 import type { Phase } from '../config/timeline'
-import { LABEL_HEIGHT, RIDER_LABEL_HEIGHT } from './MapLayer'
+import { LABEL_HEIGHT, ORDER_LABEL_HEIGHT, RIDER_LABEL_HEIGHT } from '../config/framing'
 
 /*
  * Floating UI rendered as real DOM (crisp text, CSS shadows, backdrop blur)
@@ -75,7 +77,33 @@ const ORDER_STATUS: Partial<Record<Phase, { label: string; done: boolean }>> = {
   outro: { label: 'Rider assigned', done: true },
 }
 
+/** Pills further out than this (NDC) are hidden rather than clipped by the frame edge. */
+const PILL_SAFE_X = 0.84
+const PILL_SAFE_Y = 0.82
+
+/** Hides neighbourhood pills whose anchors fall near the edge of the current framing. */
+function useEdgeHiding(anchors: Vec2[], height: number) {
+  const camera = useThree((s) => s.camera)
+  const elements = useRef<(HTMLDivElement | null)[]>([])
+  const v = useRef(new THREE.Vector3())
+  useFrame(() => {
+    anchors.forEach((a, i) => {
+      const el = elements.current[i]
+      if (!el) return
+      v.current.set(a[0], height, a[1]).project(camera)
+      const inside = Math.abs(v.current.x) < PILL_SAFE_X && Math.abs(v.current.y) < PILL_SAFE_Y
+      if (inside === (el.dataset.edge === undefined)) return
+      if (inside) delete el.dataset.edge
+      else el.dataset.edge = ''
+    })
+  })
+  return elements
+}
+
+const NEIGHBORHOOD_ANCHORS = NEIGHBORHOODS.map((n) => n.position)
+
 export function Labels({ phase }: { phase: Phase }) {
+  const pills = useEdgeHiding(NEIGHBORHOOD_ANCHORS, LABEL_HEIGHT)
   const orderVisible =
     phase === 'order' || phase === 'created' || phase === 'searching' || phase === 'routing' || phase === 'assigned'
   const riderVisible = phase === 'assigned'
@@ -85,7 +113,12 @@ export function Labels({ phase }: { phase: Phase }) {
     <>
       {NEIGHBORHOODS.map((n, i) => (
         <Anchor key={n.name} at={n.position} height={LABEL_HEIGHT}>
-          <div className="dn-anchor dn-anchor--above">
+          <div
+            className="dn-anchor dn-anchor--above"
+            ref={(el) => {
+              pills.current[i] = el
+            }}
+          >
             {/* Enters with its marker during the intro (CSS keyframes, staggered). */}
             <div className="dn-pill" style={{ animationDelay: `${0.45 + i * 0.12}s` }}>
               <span className="dn-pill__dot" />
@@ -95,7 +128,7 @@ export function Labels({ phase }: { phase: Phase }) {
         </Anchor>
       ))}
 
-      <Anchor at={VENDOR} height={LABEL_HEIGHT + 0.6}>
+      <Anchor at={VENDOR} height={ORDER_LABEL_HEIGHT}>
         <div className="dn-anchor dn-anchor--above">
           <div className="dn-card dn-card--order" data-visible={orderVisible || undefined}>
             <div className="dn-card__icon">

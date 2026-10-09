@@ -69,10 +69,12 @@ export function buildCityGeometry(buildings: Building[]) {
   // Outward nudge for facade lines so they sit just proud of the faces.
   const e = 0.004
 
-  // Horizontal direction across the view, for cylinder silhouette lines.
-  const az = THREE.MathUtils.degToRad(CAMERA.azimuth)
-  const sideX = Math.cos(az)
-  const sideZ = -Math.sin(az)
+  // Cylinder silhouettes for both ends of the camera's view range; at other
+  // angles the extra pair reads as facade mullions.
+  const sides = [CAMERA.wide.azimuth, CAMERA.tall.azimuth].map((deg) => {
+    const az = THREE.MathUtils.degToRad(deg)
+    return [Math.cos(az), -Math.sin(az)] as const
+  })
 
   for (const b of buildings) {
     const { x, z, hx, hz, height: h } = b
@@ -86,10 +88,12 @@ export function buildCityGeometry(buildings: Building[]) {
         lines.circle(x, h, z, r)
         lines.circle(x, h, z, r * 0.72, 0.6)
         for (let y = 0.36; y < h - 0.15; y += 0.36) lines.circle(x, y, z, r + e, 0.4)
-        for (const s of [-1, 1]) {
-          const px = x + sideX * r * s
-          const pz = z + sideZ * r * s
-          lines.segment(px, 0, pz, px, h, pz)
+        for (const [sideX, sideZ] of sides) {
+          for (const s of [-1, 1]) {
+            const px = x + sideX * r * s
+            const pz = z + sideZ * r * s
+            lines.segment(px, 0, pz, px, h, pz)
+          }
         }
         break
       }

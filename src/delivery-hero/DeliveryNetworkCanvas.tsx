@@ -1,6 +1,6 @@
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-import { CAMERA, cameraPosition } from './config/camera'
+import { CAMERA, viewDirection } from './config/camera'
 import type { DeliveryTheme } from './config/theme'
 import { DeliveryScene } from './scene/DeliveryScene'
 
@@ -14,6 +14,8 @@ export interface DeliveryNetworkCanvasProps {
   overlay: React.RefObject<HTMLDivElement | null>
   onReady?: () => void
 }
+
+const INITIAL_POSITION = viewDirection(CAMERA.wide).multiplyScalar(CAMERA.distance).add(CAMERA.target).toArray()
 
 /** In on-demand mode, re-render once late resources (web fonts for the box decal) are ready. */
 function StaticInvalidator() {
@@ -46,7 +48,7 @@ export default function DeliveryNetworkCanvas({
       className="dn-canvas"
       dpr={[1, 2]}
       frameloop={isStatic ? 'demand' : active ? 'always' : 'never'}
-      camera={{ fov: CAMERA.fov, position: cameraPosition().toArray(), near: 10, far: 200 }}
+      camera={{ fov: CAMERA.fov, position: INITIAL_POSITION, near: 10, far: 400 }}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false }}
       onCreated={() => {
         // Two frames: the environment map and contact shadow are baked on the first.

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createRandom } from '../lib/math'
-import { createLayoutCamera } from './camera'
+import { createLayoutCameras } from './camera'
 
 /**
  * The abstract city: a street grid loosely modelled on central Abuja, with one
@@ -97,6 +97,12 @@ export const CANDIDATE_RIDERS: Vec2[] = [
 /* ------------------------------------------------------------------------ */
 /* Route                                                                     */
 /* ------------------------------------------------------------------------ */
+
+/** Midpoint of the boulevard bend, the route's turning point. */
+export function routeBendPoint() {
+  const a = Math.PI * 1.25
+  return new THREE.Vector3(BEND_CENTER[0] + Math.cos(a) * BEND_RADIUS, 0, BEND_CENTER[1] + Math.sin(a) * BEND_RADIUS)
+}
 
 /** Smooth route polyline from vendor to rider, sampled along the boulevard bend. */
 export function buildRoutePoints(): THREE.Vector3[] {
@@ -214,14 +220,18 @@ function visibilityProbes(): THREE.Vector3[] {
   return probes
 }
 
-/** True if a box building would hide any probe from the camera. */
-function occludesProbe(
-  b: Building,
-  height: number,
-  camera: THREE.Camera,
-  probes: THREE.Vector3[],
-  projected: THREE.Vector3[],
-) {
+interface LayoutView {
+  camera: THREE.Camera
+  /** Probes projected by this camera. */
+  projected: THREE.Vector3[]
+}
+
+/** True if a box building would hide any probe from any of the layout cameras. */
+function occludesProbe(b: Building, height: number, views: LayoutView[]) {
+  return views.some(({ camera, projected }) => occludesFrom(b, height, camera, projected))
+}
+
+function occludesFrom(b: Building, height: number, camera: THREE.Camera, projected: THREE.Vector3[]) {
   const corners: THREE.Vector3[] = []
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
@@ -241,7 +251,7 @@ function occludesProbe(
     nearest = Math.min(nearest, c.z)
   }
   const pad = 0.012
-  for (let i = 0; i < probes.length; i++) {
+  for (let i = 0; i < projected.length; i++) {
     const p = projected[i]
     if (p.x > minX - pad && p.x < maxX + pad && p.y > minY - pad && p.y < maxY + pad && p.z > nearest) return true
   }
@@ -251,9 +261,11 @@ function occludesProbe(
 /** Generates the procedural city: blocks between streets subdivided into lots. */
 export function generateBuildings(seed = 7): Building[] {
   const rand = createRandom(seed)
-  const camera = createLayoutCamera()
   const probes = visibilityProbes()
-  const projected = probes.map((p) => p.clone().project(camera))
+  const views: LayoutView[] = createLayoutCameras().map((camera) => ({
+    camera,
+    projected: probes.map((p) => p.clone().project(camera)),
+  }))
 
   const xs = [...STREETS_X].sort((a, b) => a - b)
   const zs = [...STREETS_Z].sort((a, b) => a - b)
@@ -313,9 +325,9 @@ export function generateBuildings(seed = 7): Building[] {
     }
 
     // Shrink until nothing important is hidden behind the building.
-    while (height > 0.32 && occludesProbe(b, height, camera, probes, projected)) height *= 0.85
+    while (height > 0.32 && occludesProbe(b, height, views)) height *= 0.85
     if (height <= 0.32) {
-      if (occludesProbe(b, 0.22, camera, probes, projected)) return
+      if (occludesProbe(b, 0.22, views)) return
       height = 0.22
       kind = 'box'
     }

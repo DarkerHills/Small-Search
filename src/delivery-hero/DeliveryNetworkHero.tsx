@@ -15,6 +15,13 @@ export interface DeliveryNetworkHeroProps {
   freezeAt?: number
   /** Gentle camera drift following the mouse. Defaults to true. */
   parallax?: boolean
+  /**
+   * `'aspect'` (default): a 16:9 block as wide as its container.
+   * `'fill'`: cover the nearest positioned parent at any size; the camera
+   * re-frames the story to fit (wide frames get the isometric view, tall
+   * frames a rotated top-to-bottom view).
+   */
+  fit?: 'aspect' | 'fill'
   className?: string
   /** Accessible description of the animation. */
   label?: string
@@ -91,15 +98,14 @@ function supportsWebGL() {
 }
 
 /**
- * SmallSearch hero animation: a vendor creates a delivery order and a rider is
- * assigned to it, told on a linear-style isometric map of Abuja.
- *
- * Drop it into any 16:9 slot; it sizes to its container's width.
+ * Small Search hero animation: a vendor creates a delivery order and a rider
+ * is assigned to it, told on a linear-style isometric map of Abuja.
  */
 export function DeliveryNetworkHero({
   theme = 'dark',
   freezeAt,
   parallax = true,
+  fit = 'aspect',
   className,
   label = DEFAULT_LABEL,
 }: DeliveryNetworkHeroProps) {
@@ -118,6 +124,7 @@ export function DeliveryNetworkHero({
       ref={ref}
       className={['dn-hero', className].filter(Boolean).join(' ')}
       data-theme={theme}
+      data-fit={fit}
       data-ready={ready || undefined}
       role="img"
       aria-label={label}
