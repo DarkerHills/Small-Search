@@ -19,6 +19,20 @@ npm run preview   # serve the production build
 - **Colors and fonts:** the `@theme` block in `src/index.css`
 - **Sections:** one file per section in `src/components/`
 
+## Answering custom questions
+
+The "Still have a question?" section sends each question to one URL and shows
+the answer it gets back. All of that lives in `src/ask.ts`.
+
+1. Put the AI model behind a small server or serverless function. Keep its API
+   key there, never in this site's code, where every visitor could read it.
+2. Have that URL accept `POST {"question": "..."}` and reply `{"answer": "..."}`.
+3. Set `VITE_ASK_ENDPOINT` to it, in a `.env` file or your host's environment
+   settings, and rebuild.
+
+Until it is set, the section tells visitors answers aren't switched on yet and
+points them to the contact email.
+
 ## Images
 
 The illustrations and the testimonial photo from the design go in `public/images/`

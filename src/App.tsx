@@ -1,4 +1,5 @@
 import { About } from './components/About'
+import { AskQuestion } from './components/AskQuestion'
 import { EarlyAccess } from './components/EarlyAccess'
 import { Faqs } from './components/Faqs'
 import { Footer } from './components/Footer'
@@ -14,6 +15,7 @@ export default function App() {
         <About />
         <EarlyAccess />
         <Faqs />
+        <AskQuestion />
       </main>
       <Footer />
     </>
