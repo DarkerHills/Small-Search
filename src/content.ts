@@ -2,10 +2,10 @@
 // "How it works" video and the FAQ answers.
 
 export const links = {
-  // Social links used in the header and footer ("Join the community").
+  // Social links used in the footer ("Join the community").
   whatsapp: '#',
   x: '#',
-  // "Join waitlist" button in the early access section.
+  // "Join the waitlist" (header) and "Join waitlist" (early access) buttons.
   waitlist: '#',
   terms: '#',
   privacy: '#',
