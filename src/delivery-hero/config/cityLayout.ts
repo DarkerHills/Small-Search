@@ -1,0 +1,334 @@
+import * as THREE from 'three'
+import { createRandom } from '../lib/math'
+import { createLayoutCamera } from './camera'
+
+/**
+ * The abstract city: a street grid loosely modelled on central Abuja, with one
+ * curved boulevard that the delivery route follows. World units are arbitrary;
+ * the map lies on the XZ plane (Y is up).
+ */
+
+export type Vec2 = readonly [number, number]
+
+export interface RoadSegment {
+  a: Vec2
+  b: Vec2
+  halfWidth: number
+  major: boolean
+}
+
+export interface RoadArc {
+  center: Vec2
+  radius: number
+  /** Angles (radians, atan2(z, x)) the arc spans, start < end. */
+  start: number
+  end: number
+  halfWidth: number
+  major: boolean
+}
+
+const MAJOR = 0.95
+const MINOR = 0.55
+const FAR = 60
+
+/** The boulevard bends from the vendor's street into the rider's street with this radius. */
+const BEND_RADIUS = 3.6
+const BEND_CORNER: Vec2 = [-7, -2]
+const BEND_CENTER: Vec2 = [BEND_CORNER[0] + BEND_RADIUS, BEND_CORNER[1] + BEND_RADIUS]
+
+/** Constant-z streets (run along X) and constant-x streets (run along Z). */
+const STREETS_Z = [-22, -14.5, -9, -2, 4, 10, 16.5, 23]
+const STREETS_X = [-21, -14, -7, -1, 7.5, 21]
+
+export const ROAD_SEGMENTS: RoadSegment[] = [
+  // Boulevard: vendor street (x = -7) south of the bend, rider street (z = -2) east of it.
+  { a: [-7, FAR], b: [-7, BEND_CENTER[1]], halfWidth: MAJOR, major: true },
+  { a: [BEND_CENTER[0], -2], b: [FAR, -2], halfWidth: MAJOR, major: true },
+  // Minor continuations through the bend so the grid still reads.
+  { a: [-7, -FAR], b: [-7, BEND_CENTER[1]], halfWidth: MINOR, major: false },
+  { a: [-FAR, -2], b: [BEND_CENTER[0], -2], halfWidth: MINOR, major: false },
+  ...STREETS_Z.filter((z) => z !== -2).map<RoadSegment>((z) => ({
+    a: [-FAR, z],
+    b: [FAR, z],
+    halfWidth: MINOR,
+    major: false,
+  })),
+  ...STREETS_X.filter((x) => x !== -7).map<RoadSegment>((x) => ({
+    a: [x, -FAR],
+    b: [x, FAR],
+    halfWidth: MINOR,
+    major: false,
+  })),
+]
+
+export const ROAD_ARCS: RoadArc[] = [
+  { center: BEND_CENTER, radius: BEND_RADIUS, start: Math.PI, end: Math.PI * 1.5, halfWidth: MAJOR, major: true },
+]
+
+/* ------------------------------------------------------------------------ */
+/* Story points                                                              */
+/* ------------------------------------------------------------------------ */
+
+export const VENDOR: Vec2 = [-7, 4]
+export const RIDER_POINT: Vec2 = [7.5, -2]
+/** Motorcycle position (centre between the wheels) and heading (radians around Y). */
+export const BIKE = { position: [13.6, -2.2] as Vec2, heading: Math.PI + 0.12, scale: 3.6 }
+
+export interface Neighborhood {
+  name: string
+  position: Vec2
+}
+
+export const NEIGHBORHOODS: Neighborhood[] = [
+  { name: 'Jabi', position: [-1, 10] },
+  { name: 'Maitama', position: [-1, -14.5] },
+  { name: 'Wuse', position: [-1, 4] },
+  { name: 'Garki', position: [7.5, 10] },
+]
+
+/** Idle riders that light up while the network searches; the last one is selected. */
+export const CANDIDATE_RIDERS: Vec2[] = [
+  [-1, -5.5],
+  [-4.5, 10],
+  [9.5, 4],
+  [-12, -2],
+]
+
+/* ------------------------------------------------------------------------ */
+/* Route                                                                     */
+/* ------------------------------------------------------------------------ */
+
+/** Smooth route polyline from vendor to rider, sampled along the boulevard bend. */
+export function buildRoutePoints(): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = []
+  const y = 0
+  pts.push(new THREE.Vector3(VENDOR[0], y, VENDOR[1]))
+  const steps = 40
+  for (let i = 0; i <= steps; i++) {
+    const a = Math.PI + (i / steps) * (Math.PI / 2)
+    pts.push(
+      new THREE.Vector3(BEND_CENTER[0] + Math.cos(a) * BEND_RADIUS, y, BEND_CENTER[1] + Math.sin(a) * BEND_RADIUS),
+    )
+  }
+  pts.push(new THREE.Vector3(RIDER_POINT[0], y, RIDER_POINT[1]))
+  return pts
+}
+
+/* ------------------------------------------------------------------------ */
+/* Buildings                                                                 */
+/* ------------------------------------------------------------------------ */
+
+export type BuildingKind = 'box' | 'roof' | 'tower' | 'stepped' | 'round'
+
+export interface Building {
+  kind: BuildingKind
+  /** Footprint centre and half-extents on the ground. */
+  x: number
+  z: number
+  hx: number
+  hz: number
+  height: number
+}
+
+function distToSegment(px: number, pz: number, a: Vec2, b: Vec2) {
+  const bax = b[0] - a[0]
+  const baz = b[1] - a[1]
+  const h = Math.max(0, Math.min(1, ((px - a[0]) * bax + (pz - a[1]) * baz) / (bax * bax + baz * baz)))
+  return Math.hypot(px - a[0] - bax * h, pz - a[1] - baz * h)
+}
+
+function distToArc(px: number, pz: number, arc: RoadArc) {
+  const dx = px - arc.center[0]
+  const dz = pz - arc.center[1]
+  let ang = Math.atan2(dz, dx)
+  if (ang < arc.start) ang += Math.PI * 2
+  if (ang >= arc.start && ang <= arc.end) return Math.abs(Math.hypot(dx, dz) - arc.radius)
+  const ax = arc.center[0] + Math.cos(arc.start) * arc.radius
+  const az = arc.center[1] + Math.sin(arc.start) * arc.radius
+  const bx = arc.center[0] + Math.cos(arc.end) * arc.radius
+  const bz = arc.center[1] + Math.sin(arc.end) * arc.radius
+  return Math.min(Math.hypot(px - ax, pz - az), Math.hypot(px - bx, pz - bz))
+}
+
+/** Signed clearance between a point and the nearest road edge (negative = on a road). */
+function roadClearance(px: number, pz: number) {
+  let d = Infinity
+  for (const s of ROAD_SEGMENTS) d = Math.min(d, distToSegment(px, pz, s.a, s.b) - s.halfWidth)
+  for (const a of ROAD_ARCS) d = Math.min(d, distToArc(px, pz, a) - a.halfWidth)
+  return d
+}
+
+function footprintClear(b: Pick<Building, 'x' | 'z' | 'hx' | 'hz'>, margin: number) {
+  // Sample the footprint perimeter and centre against the road field.
+  for (let i = -1; i <= 1; i += 0.5) {
+    for (let j = -1; j <= 1; j += 0.5) {
+      if (roadClearance(b.x + b.hx * i, b.z + b.hz * j) < margin) return false
+    }
+  }
+  return true
+}
+
+interface Keepout {
+  x: number
+  z: number
+  r: number
+}
+
+const KEEPOUTS: Keepout[] = [
+  { x: VENDOR[0], z: VENDOR[1], r: 2.4 },
+  { x: RIDER_POINT[0], z: RIDER_POINT[1], r: 2.4 },
+  { x: BIKE.position[0], z: BIKE.position[1], r: 5.8 },
+  ...NEIGHBORHOODS.map((n) => ({ x: n.position[0], z: n.position[1], r: 1.6 })),
+  ...CANDIDATE_RIDERS.map((c) => ({ x: c[0], z: c[1], r: 1.2 })),
+]
+
+/**
+ * Points that must stay visible from the camera: the route, every marker and
+ * its floating label, and a cloud of points covering the motorcycle.
+ */
+function visibilityProbes(): THREE.Vector3[] {
+  const probes: THREE.Vector3[] = []
+  const route = buildRoutePoints()
+  const curve = new THREE.CatmullRomCurve3(route)
+  for (let i = 0; i <= 60; i++) probes.push(curve.getPointAt(i / 60).setY(0.05))
+  const marker = (p: Vec2, labelHeight: number) => {
+    for (let y = 0; y <= labelHeight; y += 0.4) probes.push(new THREE.Vector3(p[0], y, p[1]))
+  }
+  marker(VENDOR, 2.4)
+  marker(RIDER_POINT, 2.4)
+  NEIGHBORHOODS.forEach((n) => marker(n.position, 1.6))
+  CANDIDATE_RIDERS.forEach((c) => marker(c, 0.2))
+  // Motorcycle: a box roughly 2.1 × 1.45 × 0.8 m scaled into the scene.
+  const s = BIKE.scale
+  const cos = Math.cos(BIKE.heading)
+  const sin = Math.sin(BIKE.heading)
+  for (let lx = -1.1; lx <= 1.1; lx += 0.275) {
+    for (let ly = 0; ly <= 1.45; ly += 0.29) {
+      for (const lz of [-0.4, 0.4]) {
+        const wx = (lx * cos + lz * sin) * s
+        const wz = (-lx * sin + lz * cos) * s
+        probes.push(new THREE.Vector3(BIKE.position[0] + wx, ly * s, BIKE.position[1] + wz))
+      }
+    }
+  }
+  return probes
+}
+
+/** True if a box building would hide any probe from the camera. */
+function occludesProbe(
+  b: Building,
+  height: number,
+  camera: THREE.Camera,
+  probes: THREE.Vector3[],
+  projected: THREE.Vector3[],
+) {
+  const corners: THREE.Vector3[] = []
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1])
+      for (const y of [0, height]) {
+        corners.push(new THREE.Vector3(b.x + sx * b.hx, y, b.z + sz * b.hz).project(camera))
+      }
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity,
+    nearest = Infinity
+  for (const c of corners) {
+    minX = Math.min(minX, c.x)
+    maxX = Math.max(maxX, c.x)
+    minY = Math.min(minY, c.y)
+    maxY = Math.max(maxY, c.y)
+    nearest = Math.min(nearest, c.z)
+  }
+  const pad = 0.012
+  for (let i = 0; i < probes.length; i++) {
+    const p = projected[i]
+    if (p.x > minX - pad && p.x < maxX + pad && p.y > minY - pad && p.y < maxY + pad && p.z > nearest) return true
+  }
+  return false
+}
+
+/** Generates the procedural city: blocks between streets subdivided into lots. */
+export function generateBuildings(seed = 7): Building[] {
+  const rand = createRandom(seed)
+  const camera = createLayoutCamera()
+  const probes = visibilityProbes()
+  const projected = probes.map((p) => p.clone().project(camera))
+
+  const xs = [...STREETS_X].sort((a, b) => a - b)
+  const zs = [...STREETS_Z].sort((a, b) => a - b)
+  const buildings: Building[] = []
+
+  const subdivide = (x0: number, x1: number, z0: number, z1: number, depth: number) => {
+    const w = x1 - x0
+    const d = z1 - z0
+    if ((w > 3.2 || d > 3.2) && depth < 6) {
+      const splitX = w > d
+      const t = 0.35 + rand() * 0.3
+      if (splitX) {
+        const m = x0 + w * t
+        subdivide(x0, m, z0, z1, depth + 1)
+        subdivide(m, x1, z0, z1, depth + 1)
+      } else {
+        const m = z0 + d * t
+        subdivide(x0, x1, z0, m, depth + 1)
+        subdivide(x0, x1, m, z1, depth + 1)
+      }
+      return
+    }
+    if (rand() < 0.14) return // open lot / plaza
+
+    const gap = 0.18
+    const b: Building = {
+      kind: 'box',
+      x: (x0 + x1) / 2,
+      z: (z0 + z1) / 2,
+      hx: Math.max(0.25, w / 2 - gap),
+      hz: Math.max(0.25, d / 2 - gap),
+      height: 0,
+    }
+    if (!footprintClear(b, 0.28)) return
+    for (const k of KEEPOUTS) {
+      const dx = Math.max(Math.abs(b.x - k.x) - b.hx, 0)
+      const dz = Math.max(Math.abs(b.z - k.z) - b.hz, 0)
+      if (Math.hypot(dx, dz) < k.r) return
+    }
+
+    // Taller towards the far side of the map, like a skyline behind the action.
+    const depthBias = THREE.MathUtils.clamp((-(b.x + b.z) + 10) / 34, 0, 1)
+    const roll = rand()
+    let height = 0.5 + rand() * 1.6 + depthBias * 2.2
+    let kind: BuildingKind = 'box'
+    if (roll < 0.16 && b.hx > 0.6 && b.hz > 0.6) {
+      kind = 'tower'
+      height += 2.5 + rand() * 3 * (0.4 + depthBias)
+    } else if (roll < 0.26 && Math.abs(b.hx - b.hz) < 0.5 && b.hx > 0.55) {
+      kind = 'round'
+      height += 1.2 + rand() * 2
+    } else if (roll < 0.42) {
+      kind = 'stepped'
+      height += 0.6
+    } else if (roll < 0.7) {
+      kind = 'roof'
+    }
+
+    // Shrink until nothing important is hidden behind the building.
+    while (height > 0.32 && occludesProbe(b, height, camera, probes, projected)) height *= 0.85
+    if (height <= 0.32) {
+      if (occludesProbe(b, 0.22, camera, probes, projected)) return
+      height = 0.22
+      kind = 'box'
+    }
+    if (kind === 'tower' && height < 2.4) kind = 'roof'
+    if (kind === 'round' && height < 1.4) kind = 'box'
+    buildings.push({ ...b, kind, height })
+  }
+
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < zs.length - 1; j++) {
+      const inset = MINOR + 0.35
+      subdivide(xs[i] + inset, xs[i + 1] - inset, zs[j] + inset, zs[j + 1] - inset, 0)
+    }
+  }
+  return buildings
+}
