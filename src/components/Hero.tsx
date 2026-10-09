@@ -5,7 +5,7 @@ import { NewspaperIcon, StarIcon } from './icons'
 import { Illustration } from './Illustration'
 
 const button =
-  'hero-button group flex w-full items-center justify-center gap-2 rounded-lg px-4 py-4 text-lg/6 font-bold tracking-[0.01em] whitespace-nowrap text-on-brand sm:w-65.75 sm:py-6'
+  'hero-button group flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-lg/6 font-bold tracking-[0.01em] whitespace-nowrap text-on-brand'
 
 const delay = (seconds: number) => ({ '--d': `${seconds}s` }) as CSSProperties
 
