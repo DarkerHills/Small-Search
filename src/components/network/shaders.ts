@@ -164,7 +164,7 @@ export const solidShader = {
 
       #ifdef IS_BLOCK
         // The city stays in the background: darker, and darker still toward its edges.
-        col *= 0.62 * (1.0 - 0.35 * smoothstep(0.2, 0.8, length(vWorld.xz / uFadeRadius)));
+        col *= 0.95 * (1.0 - 0.3 * smoothstep(0.2, 0.8, length(vWorld.xz / uFadeRadius)));
       #endif
 
       col = mix(uBg, col, uEnv);
@@ -194,15 +194,18 @@ export const routeShader = {
     attribute float aRoute;
     attribute float aWidth;
     attribute float aKind;
+    attribute float aKey;
     varying float vProg;
     varying float vAcross;
     varying float vHw;
     varying float vKind;
+    varying float vKey;
     varying float vFade;
     varying vec4 vState;
     varying vec4 vSig;
     void main() {
       int r = int(aRoute + 0.5);
+      vKey = aKey;
       vState = uRouteState[r];
       vSig = uRouteSig[r];
       vProg = aProg;
@@ -234,6 +237,7 @@ export const routeShader = {
     varying float vAcross;
     varying float vHw;
     varying float vKind;
+    varying float vKey;
     varying float vFade;
     varying vec4 vState;
     varying vec4 vSig;
@@ -272,9 +276,10 @@ export const routeShader = {
       float s = bump(vProg, vSig.x, vSig.y, len);
       float w = wave(vProg, vSig.z, vSig.w, len);
       float energy = glow + s * 1.4 + w;
-      vec3 base = mix(uTeal, uMint, vKind * 0.7);
+      // The vendor-partner-customer lines are a touch lighter and glow more.
+      vec3 base = mix(mix(uTeal, uMint, vKind * 0.7), uMint, vKey * 0.22);
       vec3 col = mix(base, uMint, clamp(s + w, 0.0, 1.0) * 0.7);
-      float a = vis * (core * (0.22 + 0.78 * energy) + halo * energy * 0.3);
+      float a = vis * (core * (0.22 + 0.78 * energy) + halo * energy * (0.3 + 0.25 * vKey));
 
       float dash = step(0.45, fract(vProg * len / 0.17));
       float ghost = (1.0 - vKind) * (1.0 - vis) * uGhost * core * dash * 0.06;

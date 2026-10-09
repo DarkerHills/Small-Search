@@ -27,7 +27,7 @@ import {
   tones,
   type Quality,
 } from './geometry'
-import { buildLayout, palette, type Layout } from './layout'
+import { buildLayout, palette, TEMPO, type Layout } from './layout'
 import { decalShader, groundShader, routeShader, solidShader, spriteShader } from './shaders'
 import { createTimeline } from './timeline'
 
@@ -50,10 +50,29 @@ export type LabelRefs = {
 
 /** Radii of the ellipse beyond which the city dissolves into the dark. */
 const FADE: [number, number] = [9.2, 5.9]
-/** The frame shown when motion is reduced: the network complete, the parcel delivered. */
-const STILL_TIME = 10.35
-/** Development aid: `?networkTime=8.6` freezes the loop at that moment (stripped from builds). */
-const pinnedTime = import.meta.env.DEV ? parseFloat(new URLSearchParams(window.location.search).get('networkTime') ?? '') : NaN
+/** The frame shown when motion is reduced, in seconds of playback: the network complete, the parcel delivered. */
+const STILL_TIME = 10.35 * TEMPO
+
+/**
+ * Development aid: `#networkTime=13` in the URL freezes the loop at that
+ * second; edit the number to scrub without reloading. Stripped from builds.
+ */
+function readPinnedTime() {
+  if (!import.meta.env.DEV) return NaN
+  const match = /networkTime=([\d.]+)/.exec(window.location.hash)
+  return match ? parseFloat(match[1]) : NaN
+}
+
+function usePinnedTime() {
+  const [pinned, setPinned] = useState(readPinnedTime)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const update = () => setPinned(readPinnedTime())
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  return pinned
+}
 const FOV = 32
 const BASE_AZIMUTH = 0.16
 const BASE_ELEVATION = 0.6
@@ -92,13 +111,26 @@ const glow = { transparent: true, depthWrite: false, blending: AdditiveBlending 
 
 /* --- Timeline -------------------------------------------------------------- */
 
-function NetworkTimeline({ timeline, shared, still, onReady }: { timeline: Timeline; shared: Shared; still: boolean; onReady: () => void }) {
+/** Samples the timeline once per frame; `fixedTime` holds it on one moment (rendered on demand). */
+function NetworkTimeline({
+  timeline,
+  shared,
+  fixedTime,
+  onReady,
+}: {
+  timeline: Timeline
+  shared: Shared
+  fixedTime: number | null
+  onReady: () => void
+}) {
   const time = useRef(0)
   const ready = useRef(false)
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => invalidate(), [fixedTime, invalidate])
   useFrame((_, delta) => {
     // Clamp the step so a paused or throttled tab resumes where it left off.
-    if (!still) time.current += Math.min(delta, 0.05)
-    const state = timeline.sample(Number.isFinite(pinnedTime) ? pinnedTime : still ? STILL_TIME : time.current)
+    if (fixedTime === null) time.current += Math.min(delta, 0.05)
+    const state = timeline.sample(fixedTime ?? time.current)
     shared.uEnv.value = state.env
     if (!ready.current) {
       ready.current = true
@@ -115,7 +147,7 @@ function NetworkEnvironment({ layout, shared, quality, defines }: SceneProps) {
     const groundGeometry = new PlaneGeometry(90, 90).rotateX(-Math.PI / 2)
     const groundMaterial = new ShaderMaterial({
       defines,
-      uniforms: { ...shared, uGround: { value: rgb('#0D1112') } },
+      uniforms: { ...shared, uGround: { value: rgb('#121616') } },
       vertexShader: groundShader.vertex,
       fragmentShader: groundShader.fragment,
     })
@@ -461,7 +493,8 @@ type SceneProps = {
   defines: Record<string, number | string>
 }
 
-const clearColor = new Color().setRGB(8 / 255, 10 / 255, 11 / 255, LinearSRGBColorSpace)
+// Written as-is to the screen (the canvas runs in `linear`), so the clear matches the page exactly.
+const clearColor = new Color().setRGB(...rgb(palette.background).toArray(), LinearSRGBColorSpace)
 
 export default function NetworkScene({
   still,
@@ -475,6 +508,8 @@ export default function NetworkScene({
   const root = useRef<HTMLDivElement>(null)
   const parallax = useRef<Parallax>({ x: 0, y: 0 })
   const [visible, setVisible] = useState(true)
+  const pinned = usePinnedTime()
+  const fixedTime = Number.isFinite(pinned) ? pinned : still ? STILL_TIME : null
   const [ready, setReady] = useState(false)
   const labels: LabelRefs = {
     vendor: useRef<HTMLDivElement>(null),
@@ -529,7 +564,7 @@ export default function NetworkScene({
         dpr={quality === 'high' ? [1, 1.75] : [1, 1.5]}
         gl={{ antialias: quality === 'high', alpha: false, stencil: false, powerPreference: 'default' }}
         camera={{ fov: FOV, near: 0.1, far: 80, position: [0, 8, 14] }}
-        frameloop={still ? 'demand' : visible ? 'always' : 'never'}
+        frameloop={fixedTime !== null ? 'demand' : visible ? 'always' : 'never'}
         onCreated={({ gl }) => {
           gl.setClearColor(clearColor, 1)
           gl.domElement.addEventListener('webglcontextlost', (event) => {
@@ -537,9 +572,10 @@ export default function NetworkScene({
             onFail()
           })
         }}
+        className="network-canvas"
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       >
-        <NetworkTimeline timeline={scene.timeline} shared={scene.shared} still={still} onReady={() => setReady(true)} />
+        <NetworkTimeline timeline={scene.timeline} shared={scene.shared} fixedTime={fixedTime} onReady={() => setReady(true)} />
         <NetworkCamera {...scene} parallax={parallax} still={still} />
         <NetworkEnvironment {...scene} />
         <NetworkNodes {...scene} />

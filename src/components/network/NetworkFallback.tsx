@@ -1,4 +1,4 @@
-import { beaconPosition, nodes, palette, ROAD_Y, routes } from './data'
+import { nodes, palette, ROAD_Y, routes } from './data'
 
 /*
  * A still picture of the connected network for browsers without WebGL 2 (or
@@ -31,8 +31,9 @@ const paths = routes.map((route) => {
   const a = byId.get(route.from)!
   const b = byId.get(route.to)!
   if (route.kind === 'link') {
-    const [ax, ay] = project(...beaconPosition(a))
-    const [bx, by] = project(...beaconPosition(b))
+    // Flat picture: links run between the node dots, arcing above them.
+    const [ax, ay] = project(a.x, 0, a.z)
+    const [bx, by] = project(b.x, 0, b.z)
     const lift = (route.lift ?? 1) * 46 * 2
     return { ...route, d: `M${f(ax)} ${f(ay)}Q${f((ax + bx) / 2)} ${f((ay + by) / 2 - lift)} ${f(bx)} ${f(by)}` }
   }
@@ -68,14 +69,14 @@ export default function NetworkFallback() {
       <g mask="url(#network-fallback-mask)" fill="none" strokeLinecap="round">
         {paths.map((p, i) =>
           p.kind === 'link' ? (
-            <path key={i} d={p.d} stroke={palette.mint} strokeOpacity={p.tier === 0 ? 0.55 : 0.3} strokeWidth="1.3" />
+            <path key={i} d={p.d} stroke={palette.mint} strokeOpacity={p.key ? 0.9 : 0.25} strokeWidth={p.key ? 2.4 : 1} />
           ) : (
             <path
               key={i}
               d={p.d}
-              stroke={palette.teal}
-              strokeOpacity={p.tier === 0 ? 0.9 : p.tier === 1 ? 0.55 : 0.3}
-              strokeWidth={p.tier === 0 ? 2 : 1.4}
+              stroke={p.key ? palette.mint : palette.teal}
+              strokeOpacity={p.key ? 1 : p.tier === 1 ? 0.45 : 0.25}
+              strokeWidth={p.key ? 2.8 : 1.3}
             />
           ),
         )}

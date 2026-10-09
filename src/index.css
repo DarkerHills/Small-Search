@@ -328,7 +328,14 @@
    over the canvas every frame, anchored at their bottom centre. */
 @layer components {
   .network-stage {
-    background-color: #080a0b;
+    background-color: var(--color-page);
+  }
+
+  /* The canvas fades out at its edges, so the scene melts into the page. */
+  .network-canvas {
+    mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+      linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+    mask-composite: intersect;
   }
 
   .network-scene {
