@@ -28,7 +28,7 @@ export interface DeliveryNetworkHeroProps {
 }
 
 const DEFAULT_LABEL =
-  'Animated map of Abuja: a vendor in Wuse creates a delivery order, SmallSearch searches nearby riders and assigns the closest one.'
+  'Animated map of Port Harcourt: a vendor at Mile 1 Market creates a delivery order, Small Search assigns the closest rider, and the rider delivers the parcel to GRA.'
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(() =>
@@ -99,7 +99,7 @@ function supportsWebGL() {
 
 /**
  * Small Search hero animation: a vendor creates a delivery order and a rider
- * is assigned to it, told on a linear-style isometric map of Abuja.
+ * is assigned to it, told on a linear-style isometric map of Port Harcourt.
  */
 export function DeliveryNetworkHero({
   theme = 'dark',

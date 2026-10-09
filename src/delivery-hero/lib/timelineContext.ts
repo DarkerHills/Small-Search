@@ -3,7 +3,9 @@ import { createContext, useContext, type RefObject } from 'react'
 export interface TimelineState {
   /** Seconds since the scene started (frozen in static mode). */
   total: number
-  /** Seconds into the current story cycle; negative during the one-off intro. */
+  /** Seconds into the current loop, intro included. */
+  loop: number
+  /** Seconds into the current story cycle; negative during the intro. */
   cycle: number
 }
 

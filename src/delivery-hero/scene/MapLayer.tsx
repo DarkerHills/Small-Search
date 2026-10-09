@@ -4,16 +4,19 @@ import * as THREE from 'three'
 import {
   BIKE,
   CANDIDATE_RIDERS,
+  DROPOFF,
   NEIGHBORHOODS,
   RIDER_POINT,
   ROAD_ARCS,
   ROAD_SEGMENTS,
   VENDOR,
+  buildRidePoints,
   buildRoutePoints,
   generateBuildings,
   type Vec2,
 } from '../config/cityLayout'
 import { LABEL_HEIGHT, ORDER_LABEL_HEIGHT, RIDER_LABEL_HEIGHT } from '../config/framing'
+import { rideProgressAt } from '../config/ride'
 import type { ScenePalette } from '../config/theme'
 import { CYCLE } from '../config/timeline'
 import { easeInOutCubic, easeOutBack, easeOutCubic, envelope, progress } from '../lib/math'
@@ -24,7 +27,6 @@ import { createGroundMaterial } from '../shaders/groundMaterial'
 import { type MarkerStyle, createMarkerMaterial } from '../shaders/markerMaterial'
 import { createRouteGeometry, createRouteMaterial } from '../shaders/routeMaterial'
 import { buildCityGeometry } from './cityGeometry'
-
 
 interface LayerProps {
   palette: ScenePalette
@@ -121,11 +123,12 @@ export function NeighborhoodMarkers({ palette, shared }: LayerProps) {
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
 
   useFrame(() => {
-    const { total } = timeline.current
+    const { total, loop } = timeline.current
     materials.forEach((m, i) => {
+      // Pop in during each loop's intro.
       const delay = 0.3 + i * 0.12
-      m.uniforms.uScale.value = easeOutBack(progress(total, delay, 0.7))
-      m.uniforms.uOpacity.value = easeOutCubic(progress(total, delay, 0.35))
+      m.uniforms.uScale.value = easeOutBack(progress(loop, delay, 0.7))
+      m.uniforms.uOpacity.value = easeOutCubic(progress(loop, delay, 0.35))
       // Slow, staggered "live" pulse.
       const period = 3.6
       m.uniforms.uPulse.value = ((total + i * 0.9) % period) / 2.4
@@ -141,7 +144,7 @@ export function NeighborhoodMarkers({ palette, shared }: LayerProps) {
         points={NEIGHBORHOODS.map((n) => n.position)}
         palette={palette}
         shared={shared}
-        opacity={({ total }) => easeOutCubic(progress(total, 0.6, 0.6))}
+        opacity={({ loop }) => easeOutCubic(progress(loop, 0.6, 0.6))}
       />
     </group>
   )
@@ -201,7 +204,10 @@ function LeaderLines({
   return <lineSegments geometry={geometry} material={material} renderOrder={3} />
 }
 
-/** Vendor pickup point, candidate riders, the assigned rider and the radar sweep. */
+/**
+ * Vendor pickup point, candidate riders, the assigned rider, the radar sweep,
+ * and the drop-off pin for the second half of the story.
+ */
 export function DispatchMarkers({ palette, shared }: LayerProps) {
   const timeline = useTimeline()
 
@@ -285,6 +291,26 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
       ),
     [palette, shared],
   )
+  const dropoff = useDisposable(
+    () =>
+      createMarkerMaterial(
+        {
+          color: palette.tealBright,
+          stroke: palette.background,
+          ringColor: palette.tealBright,
+          dotRadius: 0.3,
+          strokeWidth: 0.09,
+          haloRadius: 0.95,
+          haloAlpha: 0.14,
+          ringAlpha: 0.75,
+          pulseRadius: 2.3,
+          pulseAlpha: 0.6,
+          size: 5,
+        },
+        shared,
+      ),
+    [palette, shared],
+  )
   const candidates = useMemo(
     () =>
       [...CANDIDATE_RIDERS, RIDER_POINT].map(() =>
@@ -316,7 +342,7 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
 
     // Vendor: pops when the order is created, pulses while it waits for a rider.
     vendor.uniforms.uScale.value = easeOutBack(progress(t, CYCLE.order, 0.6))
-    vendor.uniforms.uOpacity.value = envelope(t, CYCLE.order, 0.3, CYCLE.outro + 0.2, 0.7)
+    vendor.uniforms.uOpacity.value = envelope(t, CYCLE.order, 0.3, CYCLE.dropoff, 0.7)
     vendor.uniforms.uPulse.value = progress(t, CYCLE.order + 0.1, 1.2)
     vendor.uniforms.uPulse2.value = progress(t, CYCLE.orderCreated, 1.2)
 
@@ -340,16 +366,24 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
       m.uniforms.uPulse.value = progress(t, hitTime, 0.9)
     })
 
-    // Assigned rider marker.
+    // Assigned rider marker; it clears as the motorcycle rides over it.
     rider.uniforms.uScale.value = easeOutBack(progress(t, CYCLE.assigned - 0.1, 0.6))
-    rider.uniforms.uOpacity.value = envelope(t, CYCLE.assigned - 0.1, 0.25, CYCLE.outro + 0.1, 0.7)
+    rider.uniforms.uOpacity.value = envelope(t, CYCLE.assigned - 0.1, 0.25, CYCLE.depart, 0.5)
     const sinceAssigned = t - CYCLE.assigned
-    rider.uniforms.uPulse.value = sinceAssigned > 0 && t < CYCLE.outro ? (sinceAssigned % 2.2) / 1.5 : 0
+    rider.uniforms.uPulse.value = sinceAssigned > 0 && t < CYCLE.dropoff ? (sinceAssigned % 2.2) / 1.5 : 0
 
-    // Halo under the motorcycle.
-    bikeGlow.uniforms.uOpacity.value = envelope(t, CYCLE.assigned, 0.5, CYCLE.outro, 0.8)
+    // Halo under the parked motorcycle, until it pulls away.
+    bikeGlow.uniforms.uOpacity.value = envelope(t, CYCLE.assigned, 0.5, CYCLE.depart, 0.5)
     bikeGlow.uniforms.uScale.value = 0.9 + 0.1 * easeOutCubic(progress(t, CYCLE.assigned, 0.8))
     bikeGlow.uniforms.uPulse.value = progress(t, CYCLE.assigned + 0.05, 1.4)
+
+    // Drop-off pin: drops in with the scene change, pulses while the rider is
+    // on the way, and bursts when the parcel arrives.
+    dropoff.uniforms.uScale.value = easeOutBack(progress(t, CYCLE.dropoffPin, 0.6))
+    dropoff.uniforms.uOpacity.value = easeOutCubic(progress(t, CYCLE.dropoffPin, 0.3))
+    const sincePin = t - CYCLE.dropoffPin
+    dropoff.uniforms.uPulse.value = sincePin > 0 ? (sincePin % 1.8) / 1.3 : 0
+    dropoff.uniforms.uPulse2.value = progress(t, CYCLE.arrive, 1.5)
   })
 
   return (
@@ -361,19 +395,20 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
       ))}
       <Marker at={VENDOR} material={vendor} y={0.02} renderOrder={5} />
       <Marker at={RIDER_POINT} material={rider} y={0.02} renderOrder={5} />
+      <Marker at={DROPOFF} material={dropoff} y={0.02} renderOrder={5} />
       <LeaderLines
         points={[VENDOR]}
         palette={palette}
         shared={shared}
         height={ORDER_LABEL_HEIGHT}
-        opacity={({ cycle }) => envelope(cycle, CYCLE.order + 0.15, 0.4, CYCLE.outro, 0.5)}
+        opacity={({ cycle }) => envelope(cycle, CYCLE.order + 0.15, 0.4, CYCLE.dropoff, 0.5)}
       />
       <LeaderLines
         points={[RIDER_POINT]}
         palette={palette}
         shared={shared}
         height={RIDER_LABEL_HEIGHT}
-        opacity={({ cycle }) => envelope(cycle, CYCLE.assigned + 0.1, 0.4, CYCLE.outro, 0.5)}
+        opacity={({ cycle }) => envelope(cycle, CYCLE.assigned + 0.1, 0.4, CYCLE.dropoff, 0.5)}
       />
     </group>
   )
@@ -383,6 +418,7 @@ export function DispatchMarkers({ palette, shared }: LayerProps) {
 /* Route                                                                     */
 /* ------------------------------------------------------------------------ */
 
+/** Vendor → rider: drawn when the rider is matched, cleared at the scene change. */
 export function Route({ palette, shared }: LayerProps) {
   const timeline = useTimeline()
   const route = useMemo(() => createRouteGeometry(buildRoutePoints()), [])
@@ -394,8 +430,33 @@ export function Route({ palette, shared }: LayerProps) {
     const draw = easeInOutCubic(progress(t, CYCLE.routing, CYCLE.routeDuration))
     material.uniforms.uHead.value = draw * route.length
     material.uniforms.uHeadGlow.value = envelope(t, CYCLE.routing, 0.3, CYCLE.routing + CYCLE.routeDuration - 0.1, 0.5)
-    material.uniforms.uOpacity.value = envelope(t, CYCLE.routing, 0.15, CYCLE.outro, 0.8)
+    material.uniforms.uOpacity.value = envelope(t, CYCLE.routing, 0.15, CYCLE.dropoff, 0.6)
   })
 
   return <mesh geometry={route.geometry} material={material} position={[0, 0.016, 0]} renderOrder={4} />
+}
+
+/** Motorcycle → drop-off: drawn once the address is known, dimming behind the bike as it rides. */
+export function DeliveryRoute({ palette, shared }: LayerProps) {
+  const timeline = useTimeline()
+  const route = useMemo(() => createRouteGeometry(buildRidePoints()), [])
+  useEffect(() => () => route.geometry.dispose(), [route])
+  const material = useDisposable(() => createRouteMaterial(palette, shared), [palette, shared])
+
+  useFrame(() => {
+    const t = timeline.current.cycle
+    const draw = easeInOutCubic(progress(t, CYCLE.deliveryRoute, CYCLE.deliveryRouteDuration))
+    material.uniforms.uHead.value = draw * route.length
+    material.uniforms.uHeadGlow.value = envelope(
+      t,
+      CYCLE.deliveryRoute,
+      0.3,
+      CYCLE.deliveryRoute + CYCLE.deliveryRouteDuration - 0.1,
+      0.5,
+    )
+    material.uniforms.uPassed.value = rideProgressAt(t) * route.length
+    material.uniforms.uOpacity.value = easeOutCubic(progress(t, CYCLE.deliveryRoute, 0.15))
+  })
+
+  return <mesh geometry={route.geometry} material={material} position={[0, 0.017, 0]} renderOrder={4} />
 }
