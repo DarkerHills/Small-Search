@@ -13,22 +13,26 @@ import { StaticRadialGradient } from '@paper-design/shaders-react'
 import { links } from '../content'
 import { useReveal } from './useReveal'
 
-// The background is ChromaFlow (shaders.com), a liquid that follows the
-// mouse. It needs WebGPU and its library is large (~700 KB gzipped), so it is
-// only fetched for mouse users with a working GPU adapter, as the section
-// comes near the viewport. Everyone else, people who prefer reduced motion,
-// and any load or render failure get Paper's static glow instead. That glow
-// needs WebGL2; without it we draw a CSS approximation.
+// The animated backgrounds come from shaders.com and need WebGPU: ChromaFlow,
+// a liquid that follows the mouse, on computers with a mouse, and Aurora on
+// touch screens. Their library is large (~700 KB gzipped), so it is fetched
+// only once the browser returns a GPU adapter, and the shader is mounted only
+// while the section is within a screen of the viewport (the library has no
+// pause of its own). Reduced motion, data-saver mode, no WebGPU, and any load
+// or render failure get Paper's static glow instead. That glow needs WebGL2;
+// without it we draw a CSS approximation.
 const ChromaFlowBackground = lazy(() => import('./ChromaFlowBackground'))
+const AuroraBackground = lazy(() => import('./AuroraBackground'))
 
-const canTryFlow = () =>
-  typeof navigator !== 'undefined' &&
-  'gpu' in navigator &&
-  window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
-  !prefersReducedMotion()
-
-type Background = 'deciding' | 'flow' | 'glow'
+type Flow = 'chroma' | 'aurora'
+type Background = 'deciding' | Flow | 'glow'
 type GPULike = { requestAdapter: () => Promise<unknown | null> }
+
+const pickFlow = (): Flow | null => {
+  if (typeof navigator === 'undefined' || !('gpu' in navigator) || prefersReducedMotion()) return null
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return null
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'chroma' : 'aurora'
+}
 
 class FlowBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -57,38 +61,39 @@ export function EarlyAccess() {
   const ref = useRef<HTMLElement>(null)
   // Also drives the glow's rise when the Paper fallback is showing.
   const reveal = useReveal(ref)
-  const [background, setBackground] = useState<Background>(() => (canTryFlow() ? 'deciding' : 'glow'))
+  const [flow] = useState(pickFlow)
+  const [background, setBackground] = useState<Background>(() => (flow ? 'deciding' : 'glow'))
+  const [near, setNear] = useState(false)
   const fallBackToGlow = () => setBackground('glow')
 
-  // Ask for a GPU adapter once the section is within a screen or so; only then
-  // fetch ChromaFlow.
+  // Track whether the section is within a screen of the viewport.
   useEffect(() => {
     const el = ref.current
-    if (background !== 'deciding' || !el) return
+    if (!flow || !el) return
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), {
+      rootMargin: '100% 0px',
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [flow])
+
+  // The first time it gets near, ask for a GPU adapter before fetching a shader.
+  useEffect(() => {
+    if (background !== 'deciding' || !near || !flow) return
     let cancelled = false
     const decide = async () => {
       try {
         const adapter = await (navigator as Navigator & { gpu: GPULike }).gpu.requestAdapter()
-        if (!cancelled) setBackground(adapter ? 'flow' : 'glow')
+        if (!cancelled) setBackground(adapter ? flow : 'glow')
       } catch {
         if (!cancelled) setBackground('glow')
       }
     }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          observer.disconnect()
-          decide()
-        }
-      },
-      { rootMargin: '800px 0px' },
-    )
-    observer.observe(el)
+    decide()
     return () => {
       cancelled = true
-      observer.disconnect()
     }
-  }, [background])
+  }, [background, near, flow])
 
   // Desktop only: the glow leans a little toward the pointer.
   const frame = useRef(0)
@@ -120,14 +125,20 @@ export function EarlyAccess() {
       onPointerLeave={onPointerLeave}
       className="relative isolate flex min-h-155 flex-col items-center overflow-hidden bg-page px-4 sm:px-8 md:h-150 md:min-h-0 md:justify-center"
     >
-      {background === 'deciding' ? null : background === 'flow' ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <FlowBoundary onError={fallBackToGlow}>
-            <Suspense fallback={null}>
-              <ChromaFlowBackground onUnavailable={fallBackToGlow} />
-            </Suspense>
-          </FlowBoundary>
-        </div>
+      {background === 'deciding' ? null : background !== 'glow' ? (
+        near && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <FlowBoundary onError={fallBackToGlow}>
+              <Suspense fallback={null}>
+                {background === 'chroma' ? (
+                  <ChromaFlowBackground onUnavailable={fallBackToGlow} />
+                ) : (
+                  <AuroraBackground onUnavailable={fallBackToGlow} />
+                )}
+              </Suspense>
+            </FlowBoundary>
+          </div>
+        )
       ) : (
         <div aria-hidden="true" className="ea-stage pointer-events-none">
           <div className="ea-orb absolute inset-0">

@@ -396,3 +396,23 @@
     }
   }
 }
+
+/* The blinking cursor after the FAQ question box's typed prompt. */
+@layer components {
+  .typing-caret {
+    margin-left: 1px;
+    animation: caret-blink 1s step-end infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .typing-caret {
+      animation: none;
+    }
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}

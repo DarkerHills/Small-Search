@@ -21,8 +21,9 @@ npm run preview   # serve the production build
 
 ## Answering custom questions
 
-The "Still have a question?" section sends each question to one URL and shows
-the answer it gets back. All of that lives in `src/ask.ts`.
+The question box at the end of the FAQs sends each question to one URL and
+shows the answer it gets back as a new row in the list. All of that lives in
+`src/ask.ts`.
 
 1. Put the AI model behind a small server or serverless function. Keep its API
    key there, never in this site's code, where every visitor could read it.
@@ -30,7 +31,7 @@ the answer it gets back. All of that lives in `src/ask.ts`.
 3. Set `VITE_ASK_ENDPOINT` to it, in a `.env` file or your host's environment
    settings, and rebuild.
 
-Until it is set, the section tells visitors answers aren't switched on yet and
+Until it is set, the box tells visitors answers aren't switched on yet and
 points them to the contact email.
 
 ## Images
