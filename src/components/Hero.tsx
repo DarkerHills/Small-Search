@@ -30,7 +30,7 @@ export function Hero() {
               </p>
             </div>
             <div style={delay(0.25)} className="hero-in flex">
-              <a href="#early-access" className={`${button} bg-fg [--glow:rgb(245_245_245/0.3)] hover:bg-white`}>
+              <a href="#early-access" className={`${button} bg-brand [--glow:rgb(69_204_167/0.55)] hover:bg-[#5dd6b5]`}>
                 <NewspaperIcon className="hero-button-icon size-6 shrink-0" />
                 Get early access
               </a>
