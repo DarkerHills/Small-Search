@@ -5,8 +5,6 @@ export const links = {
   // Social links used in the header and footer ("Join the community").
   whatsapp: '#',
   x: '#',
-  // Hero button "Register as a company".
-  registerCompany: '#',
   // "Join waitlist" button in the early access section.
   waitlist: '#',
   terms: '#',
