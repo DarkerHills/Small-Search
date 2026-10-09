@@ -1,0 +1,439 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Manrope Variable', Manrope, ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0f0f0f;
+  --color-page: #171717;
+  --color-surface: #1c1c1c;
+  --color-sunken: #141414;
+  --color-fg: #f5f5f5;
+  --color-muted: rgb(245 245 245 / 0.6);
+  --color-brand: #45cca7;
+  --color-brand-deep: #37a386;
+  --color-navy: #013b65;
+  --color-on-brand: #030a08;
+  --color-star: #0277cc;
+  --color-stone: #5c5c5c;
+}
+
+@layer base {
+  /* One entrance for all text: a short fade up, no blur. */
+  :root {
+    --reveal-duration: 0.6s;
+    --reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --reveal-distance: 16px;
+  }
+
+  html {
+    background-color: var(--color-page);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The hero map is drawn at its design size (1005.66 x 1099.65). On small
+ * screens it is scaled down and centred on the route inside its own band; from
+ * lg up it sits behind the hero, anchored to the right like the design.
+ */
+.hero-map {
+  --s: 0.72;
+  position: absolute;
+  width: 1005.66px;
+  height: 1099.65px;
+  left: 50%;
+  top: 50%;
+  transform-origin: 0 0;
+  transform: translate(calc(-434px * var(--s)), calc(-450px * var(--s))) scale(var(--s));
+}
+
+@media (min-width: 40rem) {
+  .hero-map {
+    --s: 0.85;
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero-map {
+    left: auto;
+    right: -345.66px;
+    top: -198.62px;
+    transform: none;
+  }
+}
+
+/*
+ * Early access section. The glow sits on a stage: a 520px square anchored to
+ * the bottom on phones (so the bright core rises below the text), and the
+ * full section from md up, as in the design. The shader itself is static;
+ * every bit of motion is CSS on the layers around it.
+ */
+@layer components {
+  .ea-stage {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 520px;
+    height: 520px;
+    translate: -50% 0;
+  }
+
+  @media (min-width: 48rem) {
+    .ea-stage {
+      inset: 0;
+      width: auto;
+      height: auto;
+      translate: none;
+    }
+  }
+
+  .ea-orb {
+    transform-origin: 50% 86%;
+    translate: var(--drift-x, 0px) var(--drift-y, 0px);
+    transition:
+      transform 1.8s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 1.4s ease-out,
+      translate 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-reveal='pending'] .ea-orb {
+    transform: translateY(18%) scale(0.8);
+    opacity: 0.35;
+  }
+
+  .ea-orb-core {
+    transform-origin: 50% 86%;
+    animation: ea-breathe 7s ease-in-out infinite alternate;
+  }
+
+  .ea-orb-fallback {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 72%;
+    max-height: 100%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 96%,
+      #fff 0%,
+      #00ffe1 30%,
+      rgb(69 204 167 / 0.6) 62%,
+      rgb(69 204 167 / 0) 100%
+    );
+  }
+
+  @media (min-width: 48rem) {
+    .ea-orb-fallback {
+      width: auto;
+      height: 72%;
+    }
+  }
+
+  .ea-button {
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 8px 2px rgb(245 245 245 / 0.8);
+    transition:
+      translate 0.25s ease-out,
+      scale 0.15s ease-out,
+      box-shadow 0.3s ease-out,
+      background-color 0.2s;
+  }
+
+  .ea-button:hover {
+    translate: 0 -2px;
+    background-color: #fff;
+    box-shadow:
+      0 0 14px 4px rgb(245 245 245 / 0.85),
+      0 0 40px 6px rgb(0 255 225 / 0.35);
+  }
+
+  .ea-button:active {
+    translate: 0 0;
+    scale: 0.97;
+  }
+
+  /* A green sheen that sweeps across the button every few seconds. */
+  .ea-button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      rgb(69 204 167 / 0.45) 48%,
+      rgb(0 255 225 / 0.25) 52%,
+      transparent 70%
+    );
+    translate: -120% 0;
+    animation: ea-sheen 4.8s ease-in-out 2.4s infinite;
+  }
+
+  [data-reveal='pending'] .ea-button::after {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ea-orb,
+    .ea-button {
+      transition: none;
+    }
+
+    .ea-orb {
+      translate: none;
+    }
+
+    .ea-orb-core,
+    .ea-button::after {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ea-breathe {
+  from {
+    scale: 1;
+    opacity: 0.9;
+  }
+  to {
+    scale: 1.05;
+    opacity: 1;
+  }
+}
+
+@keyframes ea-sheen {
+  0%,
+  65% {
+    translate: -120% 0;
+  }
+  100% {
+    translate: 120% 0;
+  }
+}
+
+/*
+ * Hero load sequence: the copy rises in, the map fades up, the route draws
+ * from the rider to the customer, then the pins and labels pop in. After
+ * that a pulse of light runs along the route every 3.6s; the rider pin pings
+ * as it leaves and the customer pin pings as it arrives.
+ */
+@layer components {
+  .hero-in {
+    animation: rise-in var(--reveal-duration) var(--reveal-ease) var(--d, 0s) both;
+  }
+
+  .map-fade {
+    animation: map-fade 0.9s ease-out var(--d, 0s) both;
+  }
+
+  .map-pop {
+    animation: map-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0s) both;
+  }
+
+  .route-draw {
+    stroke-dasharray: 1;
+    animation: route-draw 1.3s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+  }
+
+  .route-flow {
+    stroke-dasharray: 0.1 1.2;
+    stroke-dashoffset: 0.1;
+    opacity: 0;
+    animation: route-flow 3.6s cubic-bezier(0.45, 0, 0.55, 1) 2.1s infinite;
+  }
+
+  .map-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: map-ping 3.6s cubic-bezier(0, 0, 0.2, 1) var(--d, 0s) infinite;
+  }
+
+  .hero-button {
+    transition:
+      translate 0.2s ease-out,
+      scale 0.15s ease-out,
+      background-color 0.2s,
+      box-shadow 0.25s ease-out;
+  }
+
+  .hero-button:hover {
+    translate: 0 -2px;
+    box-shadow: 0 12px 28px -12px var(--glow);
+  }
+
+  .hero-button:active {
+    translate: 0 0;
+    scale: 0.98;
+  }
+
+  .hero-button-icon {
+    transition: translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .hero-button:hover .hero-button-icon {
+    translate: 3px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-in,
+    .map-fade,
+    .map-pop,
+    .route-draw {
+      animation: none;
+    }
+
+    .route-flow,
+    .map-ping {
+      display: none;
+    }
+
+    .hero-button,
+    .hero-button-icon {
+      transition: none;
+    }
+
+    .hero-button:hover,
+    .hero-button:hover .hero-button-icon {
+      translate: none;
+    }
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0.2;
+    translate: 0 var(--reveal-distance);
+  }
+}
+
+@keyframes map-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes map-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes route-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes route-flow {
+  0% {
+    stroke-dashoffset: 0.1;
+    opacity: 0;
+  }
+  8%,
+  62% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+@keyframes map-ping {
+  0% {
+    opacity: 0.7;
+    scale: 1;
+  }
+  35%,
+  100% {
+    opacity: 0;
+    scale: 2.8;
+  }
+}
+
+/* Feature tour: gradient layers and feature content cross-fade as the scroll
+   position changes the current feature. The backdrop fades out at the top and
+   bottom so it blends into the sections around it. */
+@layer components {
+  .tour-backdrop {
+    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  }
+
+  .tour-fade {
+    transition:
+      opacity var(--reveal-duration) ease-out,
+      translate var(--reveal-duration) var(--reveal-ease);
+  }
+
+  .tour-hidden {
+    opacity: 0;
+    translate: 0 var(--reveal-distance);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .feature-visual {
+    background:
+      radial-gradient(120% 90% at 50% 100%, rgb(var(--accent) / 0.24), transparent 62%),
+      var(--color-sunken);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tour-fade {
+      transition: none;
+    }
+
+    .tour-hidden {
+      translate: none;
+    }
+  }
+}
+
+/* Scroll-in reveal used by every section (see useReveal). Text waiting below
+   the fold stays faintly visible, so nothing is ever blank. */
+@layer components {
+  .reveal {
+    transition:
+      opacity var(--reveal-duration) ease-out,
+      translate var(--reveal-duration) var(--reveal-ease);
+    transition-delay: calc(var(--i, 0) * 100ms);
+  }
+
+  [data-reveal='pending'] .reveal {
+    opacity: 0.2;
+    translate: 0 var(--reveal-distance);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      transition: none;
+    }
+  }
+}
