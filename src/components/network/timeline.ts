@@ -38,6 +38,11 @@ const spike = (x: number) => (x < 0 ? 0 : x < 0.06 ? x / 0.06 : Math.exp(-(x - 0
 const BASE = 0.1
 const LIT = 0.34
 const ACTIVE = 0.78
+// Nodes away from the main story (other vendors and customers, junctions off
+// the rider's route) stay quieter, so they never compete with it.
+const QUIET_LIT = 0.24
+const QUIET_ACTIVE = 0.38
+const QUIET_PULSE = 0.45
 
 /** Rider speed profile: accelerate, cruise, then brake into the destination. */
 function riderProgress(t: number) {
@@ -84,6 +89,8 @@ export function createTimeline(layout: Layout) {
   const origin = layout.node(deliveryPath[0])
 
   const sigs = signals.map((s) => ({ ...s, ...layout.findRoute(s.from, s.to) }))
+  // The main story's nodes: every node a key line (the rider's route or a confirmation arc) touches.
+  const focus = layout.nodes.map((n) => layout.routes.some((r) => r.key && (r.a === n.index || r.b === n.index)))
 
   // --- Per-node schedule -------------------------------------------------------
   const connect = new Array<number>(N).fill(Infinity)
@@ -137,7 +144,7 @@ export function createTimeline(layout: Layout) {
 
   // --- Per-route schedule ------------------------------------------------------
   const baseGlow = (r: BuiltRoute) =>
-    r.key ? (r.kind === 'link' ? 0.75 : 0.85) : r.kind === 'link' ? 0.16 : r.tier === 1 ? 0.26 : 0.17
+    r.key ? (r.kind === 'link' ? 0.75 : 0.85) : r.kind === 'link' ? 0.12 : r.tier === 1 ? 0.12 : 0.08
   // The confirmation links unwind first, in the order they drew; the faded
   // roads follow, which brings back the dashed streets the loop starts with.
   const links = layout.routes.filter((r) => r.kind === 'link')
@@ -221,13 +228,14 @@ export function createTimeline(layout: Layout) {
       let ringStrength = 0
       if (node.role !== 'edge') {
         level = BASE
-        if (node.appear !== undefined) level += (LIT - BASE) * ramp(t, node.appear, 0.7)
-        level = mix(level, ACTIVE, ramp(t, connect[i], 0.35))
+        if (node.appear !== undefined) level += ((focus[i] ? LIT : QUIET_LIT) - BASE) * ramp(t, node.appear, 0.7)
+        level = mix(level, focus[i] ? ACTIVE : QUIET_ACTIVE, ramp(t, connect[i], 0.35))
         level = mix(level, 1, ramp(t, confirmed[i], 0.3))
         // Junctions belong to the roads, so they fade with them.
         if (node.role === 'junction') level = mix(level, 0, ramp(t, roadFade.others, roadFade.dur))
         level = mix(level, BASE, ramp(t, retractAt[i], NODE_FADE))
         for (const p of pulses[i]) pulse = Math.max(pulse, p.strength * spike(t - p.time))
+        if (!focus[i]) pulse *= QUIET_PULSE
         let latest = -Infinity
         for (const ring of rings[i]) {
           const x = t - ring.time
@@ -239,6 +247,7 @@ export function createTimeline(layout: Layout) {
           }
         }
         if (ringPhase < 0) state.nodeLight[i * 4 + 3] = node.ring
+        if (!focus[i]) ringStrength *= QUIET_PULSE
       }
       state.nodeState.set([level, pulse, ringPhase, ringStrength], i * 4)
       state.nodeLight[i * 4 + 2] = node.role === 'edge' ? 0 : (level - BASE * 0.5) * (node.important ? 0.8 : 0.45) + pulse * 0.6
@@ -253,7 +262,7 @@ export function createTimeline(layout: Layout) {
       const [start, dur] = route.draw
       const head = ramp(t, start, dur)
       const tail = ramp(t, routeRetract[r], retract.dur)
-      const shine = 0.5 * ramp(t, start, dur) * (1 - ramp(t, start + dur, 0.8))
+      const shine = (route.key ? 0.5 : 0.18) * ramp(t, start, dur) * (1 - ramp(t, start + dur, 0.8))
       let glow = baseGlow(route) + shine
       if (deliveryBoost[r] >= 0) {
         glow += 0.55 * ramp(t, deliveryBoost[r] - 0.25, 0.4) * (1 - ramp(t, delivery.arrive + 0.6, 1.2))
@@ -271,9 +280,9 @@ export function createTimeline(layout: Layout) {
       if (head > 0 && head < 1) {
         sampleLut(route.lut, head, tmp)
         sp.position.set([tmp.x, tmp.y, tmp.z], s * 3)
-        sp.alpha[s] = Math.sin(Math.PI * head) ** 0.4 * (route.key ? 1.1 : route.tier === 2 ? 0.45 : 0.75)
+        sp.alpha[s] = Math.sin(Math.PI * head) ** 0.4 * (route.key ? 1.1 : route.tier === 2 ? 0.22 : 0.35)
       } else sp.alpha[s] = 0
-      sp.size[s] = route.key ? (route.kind === 'link' ? 0.4 : 0.44) : 0.28
+      sp.size[s] = route.key ? (route.kind === 'link' ? 0.4 : 0.44) : 0.22
       sp.tint[s] = route.kind === 'link' ? 1 : 0.35
     }
 

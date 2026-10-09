@@ -275,7 +275,8 @@ export const routeShader = {
       // The vendor-partner-customer lines are a touch lighter and glow more.
       vec3 base = mix(mix(uTeal, uMint, vKind * 0.7), uMint, vKey * 0.22);
       vec3 col = mix(base, uMint, clamp(s, 0.0, 1.0) * 0.7);
-      float a = vis * opacity * (core * (0.22 + 0.78 * energy) + halo * energy * (0.3 + 0.25 * vKey));
+      // Other routes keep a lower floor, so they read as faint context.
+      float a = vis * opacity * (core * (mix(0.08, 0.22, vKey) + 0.78 * energy) + halo * energy * (0.3 + 0.25 * vKey));
 
       float dash = step(0.45, fract(vProg * len / 0.17));
       float ghost = (1.0 - vKind) * (1.0 - vis) * uGhost * core * dash * 0.06;
