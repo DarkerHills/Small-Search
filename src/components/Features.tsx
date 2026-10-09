@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Illustration } from './Illustration'
-import { Section } from './Section'
 
 const features: { title: string; description: string; art: ReactNode }[] = [
   {
@@ -42,25 +41,23 @@ const features: { title: string; description: string; art: ReactNode }[] = [
   },
 ]
 
-export function Features() {
+export function FeatureGrid() {
   return (
-    <Section>
-      <ul className="grid gap-4 md:grid-cols-2">
-        {features.map((feature) => (
-          <li
-            key={feature.title}
-            className="flex min-h-36 items-center justify-between gap-4 rounded-xl bg-surface px-4 py-3 outline-1 -outline-offset-1 outline-fg/10"
-          >
-            <div className="flex min-w-0 max-w-88 flex-col gap-2">
-              <h3 className="font-display text-xl/6 font-bold tracking-[-0.02em] text-fg min-[1120px]:whitespace-nowrap">
-                {feature.title}
-              </h3>
-              <p className="max-w-82.5 text-base/6 tracking-[0.01em] text-muted">{feature.description}</p>
-            </div>
-            <div className="grid size-20 shrink-0 place-items-center sm:size-30">{feature.art}</div>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <ul className="grid gap-4 md:grid-cols-2">
+      {features.map((feature) => (
+        <li
+          key={feature.title}
+          className="flex min-h-36 items-center justify-between gap-4 rounded-xl bg-surface px-4 py-3 outline-1 -outline-offset-1 outline-fg/10"
+        >
+          <div className="flex min-w-0 max-w-88 flex-col gap-2">
+            <h3 className="font-display text-xl/6 font-bold tracking-[-0.02em] text-fg min-[1120px]:whitespace-nowrap">
+              {feature.title}
+            </h3>
+            <p className="max-w-82.5 text-base/6 tracking-[0.01em] text-muted">{feature.description}</p>
+          </div>
+          <div className="grid size-20 shrink-0 place-items-center sm:size-30">{feature.art}</div>
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -1,8 +1,47 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { StaticRadialGradient } from '@paper-design/shaders-react'
 import { links } from '../content'
 
-// Paper's shader needs WebGL2; without it we draw a CSS approximation instead.
+// The background is ChromaFlow (shaders.com), a liquid that follows the
+// mouse. It needs WebGPU and its library is large (~700 KB gzipped), so it is
+// only fetched for mouse users with a working GPU adapter, as the section
+// comes near the viewport. Everyone else, people who prefer reduced motion,
+// and any load or render failure get Paper's static glow instead. That glow
+// needs WebGL2; without it we draw a CSS approximation.
+const ChromaFlowBackground = lazy(() => import('./ChromaFlowBackground'))
+
+const canTryFlow = () =>
+  typeof navigator !== 'undefined' &&
+  'gpu' in navigator &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+  !prefersReducedMotion()
+
+type Background = 'deciding' | 'flow' | 'glow'
+type GPULike = { requestAdapter: () => Promise<unknown | null> }
+
+class FlowBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    this.props.onError()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 const hasWebGL2 = (() => {
   try {
     return !!document.createElement('canvas').getContext('webgl2')
@@ -17,6 +56,38 @@ export function EarlyAccess() {
   const ref = useRef<HTMLElement>(null)
   // "pending" holds the entrance pose until the section scrolls into view.
   const [reveal, setReveal] = useState<'idle' | 'pending' | 'shown'>('idle')
+  const [background, setBackground] = useState<Background>(() => (canTryFlow() ? 'deciding' : 'glow'))
+  const fallBackToGlow = () => setBackground('glow')
+
+  // Ask for a GPU adapter once the section is within a screen or so; only then
+  // fetch ChromaFlow.
+  useEffect(() => {
+    const el = ref.current
+    if (background !== 'deciding' || !el) return
+    let cancelled = false
+    const decide = async () => {
+      try {
+        const adapter = await (navigator as Navigator & { gpu: GPULike }).gpu.requestAdapter()
+        if (!cancelled) setBackground(adapter ? 'flow' : 'glow')
+      } catch {
+        if (!cancelled) setBackground('glow')
+      }
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect()
+          decide()
+        }
+      },
+      { rootMargin: '800px 0px' },
+    )
+    observer.observe(el)
+    return () => {
+      cancelled = true
+      observer.disconnect()
+    }
+  }, [background])
 
   useEffect(() => {
     const el = ref.current
@@ -67,31 +138,41 @@ export function EarlyAccess() {
       onPointerLeave={onPointerLeave}
       className="relative isolate flex min-h-155 flex-col items-center overflow-hidden bg-page px-4 sm:px-8 md:h-150 md:min-h-0 md:justify-center"
     >
-      <div aria-hidden="true" className="ea-stage pointer-events-none">
-        <div className="ea-orb absolute inset-0">
-          <div className="ea-orb-core absolute inset-0">
-            {hasWebGL2 ? (
-              <StaticRadialGradient
-                scale={1}
-                offsetX={0}
-                offsetY={0}
-                radius={0.8}
-                focalDistance={0.99}
-                focalAngle={0}
-                falloff={0.24}
-                mixing={0.5}
-                distortionShift={0}
-                distortionFreq={12}
-                colors={['#45CCA799', '#00FFE1', '#FFFFFF']}
-                colorBack="#00000000"
-                className="absolute inset-0"
-              />
-            ) : (
-              <div className="ea-orb-fallback" />
-            )}
+      {background === 'deciding' ? null : background === 'flow' ? (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <FlowBoundary onError={fallBackToGlow}>
+            <Suspense fallback={null}>
+              <ChromaFlowBackground onUnavailable={fallBackToGlow} />
+            </Suspense>
+          </FlowBoundary>
+        </div>
+      ) : (
+        <div aria-hidden="true" className="ea-stage pointer-events-none">
+          <div className="ea-orb absolute inset-0">
+            <div className="ea-orb-core absolute inset-0">
+              {hasWebGL2 ? (
+                <StaticRadialGradient
+                  scale={1}
+                  offsetX={0}
+                  offsetY={0}
+                  radius={0.8}
+                  focalDistance={0.99}
+                  focalAngle={0}
+                  falloff={0.24}
+                  mixing={0.5}
+                  distortionShift={0}
+                  distortionFreq={12}
+                  colors={['#45CCA799', '#00FFE1', '#FFFFFF']}
+                  colorBack="#00000000"
+                  className="absolute inset-0"
+                />
+              ) : (
+                <div className="ea-orb-fallback" />
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <div aria-hidden="true" className="absolute inset-0 bg-black/8" />
 
       <div className="relative flex w-full max-w-186.5 flex-col items-center gap-4 pt-16 text-center md:pt-0">
