@@ -15,7 +15,7 @@ npm run preview   # serve the production build
 
 ## Editing content
 
-- **Links, FAQ answers, testimonial and the "How it works" video:** `src/content.ts`
+- **Links, FAQ answers and testimonial:** `src/content.ts`
 - **Colors and fonts:** the `@theme` block in `src/index.css`
 - **Sections:** one file per section in `src/components/`
 

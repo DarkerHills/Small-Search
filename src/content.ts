@@ -1,5 +1,5 @@
 // Everything you are likely to want to edit lives here: links, the
-// "How it works" video and the FAQ answers.
+// testimonial and the FAQ answers.
 
 export const links = {
   // Social links used in the footer ("Join the community").
@@ -11,10 +11,6 @@ export const links = {
   privacy: '#',
   email: 'Smallsearchonline@gmail.com',
 }
-
-// A YouTube/Vimeo embed URL or a direct .mp4/.webm file. Leave empty to show
-// the placeholder from the design.
-export const howItWorksVideoUrl = ''
 
 export const testimonial = {
   name: 'Joseph Effiwatt',
