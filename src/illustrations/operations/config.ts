@@ -3,7 +3,7 @@ import { CAMERA } from '../../delivery-hero/config/camera'
 import { type Building, curveOf, generateCity, roundedPath, straight, streetGrid, v3, type Vec2 } from '../kit/city'
 
 /*
- * "More delivery opportunities. Better control of your operations.": the
+ * "Get connected to Vendors looking for Delivery Partners": the
  * provider's side. Requests from businesses appear around a hub; the provider
  * bids on one, wins it and sends a van, while other deliveries run in parallel.
  */

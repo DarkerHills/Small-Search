@@ -4,7 +4,7 @@ import type { RoadSegment } from '../../delivery-hero/config/cityLayout'
 import { type Building, curveOf, generateCity, roundedPath, streetGrid, v3, type Vec2 } from '../kit/city'
 
 /*
- * "Know where your delivery stands.": one shipment, from a shop to a house
+ * "Track your delivery at every point": one shipment, from a shop to a house
  * across the river. The route runs left to right across the frame: along the
  * shop's street, north over the bridge, east, then up the customer's street.
  */

@@ -5,7 +5,7 @@ import { STATIC_TIME } from './timeline'
 const Canvas = lazy(() => import('./Canvas'))
 
 /**
- * "Your delivery. Your budget. More choice.": one delivery request, competing
+ * "Make a delivery with your budget": one delivery request, competing
  * offers, one choice, told on a small isometric map.
  */
 export function MarketplaceIllustration({ className }: { className?: string }) {

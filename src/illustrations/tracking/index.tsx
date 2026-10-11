@@ -6,7 +6,7 @@ import './tracking.css'
 const Canvas = lazy(() => import('./Canvas'))
 
 /**
- * "Know where your delivery stands.": one parcel's trip from a shop to a
+ * "Track your delivery at every point": one parcel's trip from a shop to a
  * customer's door across the river, with a single tracking card that follows
  * the van from pickup to delivery.
  */

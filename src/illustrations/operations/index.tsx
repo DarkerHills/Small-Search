@@ -6,7 +6,7 @@ import { STATIC_TIME } from './timeline'
 const Canvas = lazy(() => import('./Canvas'))
 
 /**
- * "More delivery opportunities. Better control of your operations.": requests
+ * "Get connected to Vendors looking for Delivery Partners": requests
  * appear around a provider's hub, the provider bids on one and wins it, and
  * the deliveries it is running are tracked in one panel.
  */

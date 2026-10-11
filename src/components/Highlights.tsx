@@ -11,19 +11,19 @@ import { Words } from './Words'
 // public/images (see the README).
 const highlights: HighlightProps[] = [
   {
-    title: 'Your delivery. Your budget. More choice.',
+    title: 'Make a delivery with your budget',
     body: "Finding a delivery company shouldn't mean accepting the first price you see. Tell logistics companies what you need and what you're willing to pay. Compare their offers and choose the one that works for your business.",
     visual: <MarketplaceIllustration />,
     // This block's copy runs the full width of the picture in the design.
     wide: true,
   },
   {
-    title: 'More delivery opportunities. Better control of your operations.',
+    title: 'Get connected to Vendors looking for Delivery Partners',
     body: 'Connect with businesses looking for delivery services, bid on jobs that fit your operations, and manage accepted deliveries in one place.',
     visual: <OperationsIllustration />,
   },
   {
-    title: 'Know where your delivery stands.',
+    title: 'Track your delivery at every point',
     body: 'From pickup to drop-off, keep delivery progress visible. Give businesses and recipients a clearer view of their shipments while helping logistics companies stay on top of their deliveries.',
     visual: <TrackingIllustration />,
   },

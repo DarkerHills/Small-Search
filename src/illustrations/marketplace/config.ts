@@ -5,7 +5,7 @@ import type { Placement } from '../kit/labels'
 import type { VehicleKind } from '../kit/Vehicles'
 
 /*
- * "Your delivery. Your budget. More choice.": one delivery request, competing
+ * "Make a delivery with your budget": one delivery request, competing
  * offers, one choice. The parcel waits at the crossing of two main streets;
  * three providers pull up with offers; the chosen van loads the parcel and
  * drives it to the customer.

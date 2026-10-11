@@ -28,7 +28,7 @@ export function Hero() {
           <div className="flex max-w-121.75 flex-col gap-4">
             <div className="flex flex-col gap-2">
               <h1 style={delay(0.05)} className="words-in font-display text-4xl/11 font-bold tracking-[-0.02em] text-fg sm:text-5xl/14.5">
-                <Words>Get Access to Fast, Priced deliveries</Words>
+                <Words accent={['Fast,', 'Priced']}>Get Access to Fast, Priced deliveries</Words>
               </h1>
               <p style={delay(0.3)} className="hero-in text-base/6 font-medium tracking-[0.01em] text-muted">
                 Connect with logistics companies, Set your budget for a delivery, compare offers, and

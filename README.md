@@ -164,7 +164,7 @@ Each of the three highlight blocks has an animated WebGL illustration (React Thr
 sets how much slower it plays: 1.6 gives a 24-second loop. Prices, companies and tracking details are samples;
 each scene's accessible label says so, with no caption drawn over the picture.
 
-**"Your delivery. Your budget. More choice."** (`src/illustrations/marketplace`)
+**"Make a delivery with your budget"** (`src/illustrations/marketplace`)
 
 1. **Set the budget (0–2 s).** A parcel appears over the map with a teal pin and pulsing rings; its card shows
    the N3,500 budget.
@@ -176,7 +176,7 @@ each scene's accessible label says so, with no caption drawn over the picture.
 5. **Delivery (8.6–13.2 s).** The van pulls up under the parcel, loads it and drives to the drop-off while the
    camera pans after it.
 
-**"More delivery opportunities. Better control of your operations."** (`src/illustrations/operations`)
+**"Get connected to Vendors looking for Delivery Partners"** (`src/illustrations/operations`)
 
 1. **Opportunities appear (0–3 s).** Requests from a restaurant, a pharmacy and a supermarket pop up around the
    provider's hub as pins with parcels and payouts.
@@ -186,7 +186,7 @@ each scene's accessible label says so, with no caption drawn over the picture.
    courier completes a drop.
 5. **Operations in motion (11–15 s).** The vans carry on and a new bakery request comes in.
 
-**"Know where your delivery stands."** (`src/illustrations/tracking`)
+**"Track your delivery at every point"** (`src/illustrations/tracking`)
 
 One van, one parcel and one tracking card, from a corner shop to a house across the river.
 
