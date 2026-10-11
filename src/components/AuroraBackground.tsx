@@ -1,7 +1,7 @@
 import { Aurora, Shader } from 'shaders/react'
 
-// Loaded on demand by EarlyAccess for touch screens. Needs WebGPU; reports
-// back through onUnavailable so the section can fall back to the static glow.
+// Loaded on demand by the footer on touch screens. Needs WebGPU; reports back
+// through onUnavailable so the footer keeps its static glow.
 // Colors are the brand blue, green and cyan in place of Aurora's default
 // purple, green and blue.
 export default function AuroraBackground({ onUnavailable }: { onUnavailable: () => void }) {

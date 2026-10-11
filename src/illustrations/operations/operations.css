@@ -1,0 +1,217 @@
+/*
+ * "More delivery opportunities. Better control of your operations."
+ * Request pills, the request card with its bid button, and the
+ * "Active deliveries" panel. Shared surfaces live in kit/illustration.css.
+ */
+
+/* A request waiting on the map: what it is and what it pays. */
+.il-pill--request {
+  gap: 0.45em;
+  padding: 0.32em 0.4em 0.32em 0.32em;
+}
+
+.il-pill__icon {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  color: var(--il-teal-bright);
+  background: rgb(69 204 167 / 0.12);
+}
+
+.il-pill__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.il-pill__value {
+  margin-left: 0.2em;
+  padding: 0.15em 0.5em;
+  border-radius: 999px;
+  font-family: var(--il-font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--il-text);
+  background: rgb(245 245 245 / 0.08);
+}
+
+.il-pill__new {
+  padding: 0.1em 0.4em;
+  border-radius: 0.35em;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--il-on-teal);
+  background: var(--il-teal-bright);
+}
+
+.il-pill--request[data-accepted] {
+  border-color: rgb(69 204 167 / 0.7);
+}
+
+.il-pill--request[data-accepted] .il-pill__icon {
+  color: var(--il-on-teal);
+  background: var(--il-teal-bright);
+}
+
+.il-pill--request[data-accepted] .il-pill__value {
+  color: var(--il-teal-bright);
+  background: rgb(69 204 167 / 0.12);
+}
+
+/* The request card: icon on the left, details and a bid button on the right. */
+.il-card--request {
+  align-items: flex-start;
+}
+
+.il-card--request .il-card__title {
+  margin-top: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+
+.il-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  margin-top: 0.45em;
+  padding: 0.45em 1em;
+  border-radius: 0.55em;
+  font-size: 0.92em;
+  font-weight: 700;
+  color: var(--il-on-teal);
+  background: var(--il-teal-bright);
+  transition:
+    background-color 0.35s ease-out,
+    color 0.35s ease-out;
+}
+
+.il-btn svg {
+  width: 1em;
+  height: 1em;
+}
+
+.il-btn[data-done] {
+  color: var(--il-teal-bright);
+  background: rgb(69 204 167 / 0.12);
+}
+
+/* The panel: everything the provider is running, at a glance. */
+.il-card--panel {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7em;
+  min-width: 14em;
+  padding: 0.95em 1em;
+}
+
+.il-panel__head {
+  display: grid;
+  gap: 0.1em;
+}
+
+.il-panel__head .il-card__title {
+  font-size: 1.12em;
+}
+
+.il-panel__rows {
+  display: grid;
+  gap: 0.15em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.il-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.45em 0;
+  border-top: 1px solid rgb(245 245 245 / 0.08);
+  animation: il-row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.il-row__icon {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  border: 0.14em solid var(--il-teal-bright);
+}
+
+/* Pickup: an open ring. En route: a ring with a live dot. Delivered: filled with a check. */
+.il-row__icon[data-icon='route'] span {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--il-teal-bright);
+}
+
+.il-row__icon[data-icon='done'] {
+  color: var(--il-on-teal);
+  background: var(--il-teal-bright);
+}
+
+.il-row__icon svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.il-row__body {
+  display: grid;
+}
+
+.il-row__status {
+  font-size: 0.92em;
+  font-weight: 600;
+  color: var(--il-teal-bright);
+}
+
+.il-row__place {
+  font-size: 0.86em;
+  color: var(--il-text-muted);
+}
+
+.il-row__eta {
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+  color: var(--il-text-muted);
+}
+
+.il-row[data-tone='done'] .il-row__eta {
+  color: var(--il-teal-bright);
+  font-weight: 600;
+}
+
+@keyframes il-row-in {
+  from {
+    opacity: 0.3;
+  }
+}
+
+@container (max-width: 640px) {
+  /* Keep what each delivery is; drop the times. */
+  .il-panel__head .il-card__meta,
+  .il-row__eta {
+    display: none;
+  }
+  .il-card--panel {
+    min-width: 10em;
+    padding: 0.7em 0.8em;
+  }
+  .il-btn {
+    margin-top: 0.3em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .il-row {
+    animation: none;
+  }
+  .il-btn {
+    transition: none;
+  }
+}

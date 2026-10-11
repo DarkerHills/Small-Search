@@ -1,6 +1,7 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useRef, useState } from 'react'
 import type { DeliveryTheme } from './config/theme'
 import { STATIC_CYCLE_TIME } from './config/timeline'
+import { CanvasBoundary, supportsWebGL, usePageVisible, usePrefersReducedMotion, useViewport } from './lib/canvasHost'
 import './deliveryHero.css'
 
 const DeliveryNetworkCanvas = lazy(() => import('./DeliveryNetworkCanvas'))
@@ -29,73 +30,6 @@ export interface DeliveryNetworkHeroProps {
 
 const DEFAULT_LABEL =
   'Animated map of Port Harcourt: a vendor at Mile 1 Market creates a delivery order, Small Search assigns the closest rider, and the rider delivers the parcel to GRA.'
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = () => setReduced(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return reduced
-}
-
-/** `near`: within a margin of the viewport (start loading). `visible`: actually on screen (render). */
-function useViewport(ref: React.RefObject<HTMLElement | null>) {
-  const [state, setState] = useState({ near: false, visible: false })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (typeof IntersectionObserver === 'undefined') {
-      setState({ near: true, visible: true })
-      return
-    }
-    const nearObs = new IntersectionObserver(([e]) => e.isIntersecting && setState((s) => ({ ...s, near: true })), {
-      rootMargin: '300px',
-    })
-    const visObs = new IntersectionObserver(([e]) => setState((s) => ({ ...s, visible: e.isIntersecting })))
-    nearObs.observe(el)
-    visObs.observe(el)
-    return () => {
-      nearObs.disconnect()
-      visObs.disconnect()
-    }
-  }, [ref])
-  return state
-}
-
-function usePageVisible() {
-  const [visible, setVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
-  useEffect(() => {
-    const onChange = () => setVisible(!document.hidden)
-    document.addEventListener('visibilitychange', onChange)
-    return () => document.removeEventListener('visibilitychange', onChange)
-  }, [])
-  return visible
-}
-
-/** Keeps the static poster if WebGL fails at runtime (context creation, driver errors). */
-class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
-function supportsWebGL() {
-  try {
-    const canvas = document.createElement('canvas')
-    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
 
 /**
  * Small Search hero animation: a vendor creates a delivery order and a rider

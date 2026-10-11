@@ -1,180 +1,88 @@
-import {
-  Component,
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type ReactNode,
-} from 'react'
-import { StaticRadialGradient } from '@paper-design/shaders-react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { links } from '../content'
+import { supportsWebGL } from '../delivery-hero/lib/canvasHost'
+import type { CityRide } from './early-access/cityRide'
 import { useReveal } from './useReveal'
+import { Words } from './Words'
 
-// The animated backgrounds come from shaders.com and need WebGPU: ChromaFlow,
-// a liquid that follows the mouse, on computers with a mouse, and Aurora on
-// touch screens. Their library is large (~700 KB gzipped), so it is fetched
-// only once the browser returns a GPU adapter, and the shader is mounted only
-// while the section is within a screen of the viewport (the library has no
-// pause of its own). Reduced motion, data-saver mode, no WebGPU, and any load
-// or render failure get Paper's static glow instead. That glow needs WebGL2;
-// without it we draw a CSS approximation.
-const ChromaFlowBackground = lazy(() => import('./ChromaFlowBackground'))
-const AuroraBackground = lazy(() => import('./AuroraBackground'))
-
-type Flow = 'chroma' | 'aurora'
-type Background = 'deciding' | Flow | 'glow'
-type GPULike = { requestAdapter: () => Promise<unknown | null> }
-
-const pickFlow = (): Flow | null => {
-  if (typeof navigator === 'undefined' || !('gpu' in navigator) || prefersReducedMotion()) return null
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return null
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'chroma' : 'aurora'
+/** Waits briefly for the font the shop signs are drawn in. */
+function signFont() {
+  const timeout = new Promise((resolve) => setTimeout(resolve, 1500))
+  return Promise.race([document.fonts?.load("700 40px 'Inter Variable'") ?? Promise.resolve(), timeout])
 }
 
-class FlowBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch() {
-    this.props.onError()
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
-const hasWebGL2 = (() => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2')
-  } catch {
-    return false
-  }
-})()
-
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-export function EarlyAccess() {
-  const ref = useRef<HTMLElement>(null)
-  // Also drives the glow's rise when the Paper fallback is showing.
-  const reveal = useReveal(ref)
-  const [flow] = useState(pickFlow)
-  const [background, setBackground] = useState<Background>(() => (flow ? 'deciding' : 'glow'))
-  const [near, setNear] = useState(false)
-  const fallBackToGlow = () => setBackground('glow')
-
-  // Track whether the section is within a screen of the viewport.
+/**
+ * The night-time delivery ride from the original site, playing behind the
+ * copy (see early-access/cityRide.ts). It loads as the section nears the
+ * screen; until then, and without WebGL, a still of the same scene shows.
+ */
+function useCityRide(host: RefObject<HTMLDivElement | null>) {
+  const [live, setLive] = useState(false)
   useEffect(() => {
-    const el = ref.current
-    if (!flow || !el) return
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), {
-      rootMargin: '100% 0px',
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [flow])
-
-  // The first time it gets near, ask for a GPU adapter before fetching a shader.
-  useEffect(() => {
-    if (background !== 'deciding' || !near || !flow) return
+    const el = host.current
+    if (!el || !supportsWebGL()) return
+    let ride: CityRide | undefined
     let cancelled = false
-    const decide = async () => {
+    const start = async () => {
+      const [{ startCityRide }] = await Promise.all([import('./early-access/cityRide'), signFont()])
+      if (cancelled) return
       try {
-        const adapter = await (navigator as Navigator & { gpu: GPULike }).gpu.requestAdapter()
-        if (!cancelled) setBackground(adapter ? flow : 'glow')
+        ride = startCityRide(el, {
+          still: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          onReady: () => setLive(true),
+        })
       } catch {
-        if (!cancelled) setBackground('glow')
+        // WebGL failed after all: the still stays.
       }
     }
-    decide()
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        near.disconnect()
+        void start()
+      },
+      { rootMargin: '600px 0px' },
+    )
+    near.observe(el)
     return () => {
       cancelled = true
+      near.disconnect()
+      ride?.dispose()
+      setLive(false)
     }
-  }, [background, near, flow])
+  }, [host])
+  return live
+}
 
-  // Desktop only: the glow leans a little toward the pointer.
-  const frame = useRef(0)
-  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== 'mouse' || prefersReducedMotion()) return
-    const el = event.currentTarget
-    const { clientX, clientY } = event
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => {
-      const box = el.getBoundingClientRect()
-      const x = (clientX - box.left) / box.width - 0.5
-      const y = (clientY - box.top) / box.height - 0.5
-      el.style.setProperty('--drift-x', `${(x * 32).toFixed(1)}px`)
-      el.style.setProperty('--drift-y', `${(y * 20).toFixed(1)}px`)
-    })
-  }
-  const onPointerLeave = (event: PointerEvent<HTMLElement>) => {
-    cancelAnimationFrame(frame.current)
-    event.currentTarget.style.removeProperty('--drift-x')
-    event.currentTarget.style.removeProperty('--drift-y')
-  }
+// 120% of the visitor's screen height: the ride fills the view, with the copy over it.
+export function EarlyAccess() {
+  const ref = useRef<HTMLElement>(null)
+  const reveal = useReveal(ref)
+  const rideHost = useRef<HTMLDivElement>(null)
+  const live = useCityRide(rideHost)
 
   return (
     <section
       ref={ref}
       id="early-access"
       data-reveal={reveal}
-      onPointerMove={onPointerMove}
-      onPointerLeave={onPointerLeave}
-      className="relative isolate flex min-h-155 flex-col items-center overflow-hidden bg-page px-4 sm:px-8 md:h-150 md:min-h-0 md:justify-center"
+      className="relative isolate flex min-h-[120svh] flex-col items-center justify-center overflow-hidden bg-page px-4 py-16 sm:px-8"
     >
-      {background === 'deciding' ? null : background !== 'glow' ? (
-        near && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <FlowBoundary onError={fallBackToGlow}>
-              <Suspense fallback={null}>
-                {background === 'chroma' ? (
-                  <ChromaFlowBackground onUnavailable={fallBackToGlow} />
-                ) : (
-                  <AuroraBackground onUnavailable={fallBackToGlow} />
-                )}
-              </Suspense>
-            </FlowBoundary>
-          </div>
-        )
-      ) : (
-        <div aria-hidden="true" className="ea-stage pointer-events-none">
-          <div className="ea-orb absolute inset-0">
-            <div className="ea-orb-core absolute inset-0">
-              {hasWebGL2 ? (
-                <StaticRadialGradient
-                  scale={1}
-                  offsetX={0}
-                  offsetY={0}
-                  radius={0.8}
-                  focalDistance={0.99}
-                  focalAngle={0}
-                  falloff={0.24}
-                  mixing={0.5}
-                  distortionShift={0}
-                  distortionFreq={12}
-                  colors={['#45CCA799', '#00FFE1', '#FFFFFF']}
-                  colorBack="#00000000"
-                  className="absolute inset-0"
-                />
-              ) : (
-                <div className="ea-orb-fallback" />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/8" />
+      <img
+        src="/images/early-access-city.jpg"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="ken-burns absolute inset-0 -z-10 size-full object-cover"
+      />
+      <div ref={rideHost} aria-hidden="true" data-live={live || undefined} className="ride-host absolute inset-0 -z-10" />
+      {/* On phones the copy covers the brightest part of the street; dim it so the text stays readable. */}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-black/40 md:hidden" />
 
-      <div className="relative flex w-full max-w-186.5 flex-col items-center gap-4 pt-16 text-center md:pt-0">
+      <div className="flex w-full max-w-186.5 flex-col items-center gap-4 text-center">
         <div className="flex flex-col gap-2">
-          <h2
-            className="reveal font-display text-3xl/10 font-medium tracking-[-0.02em] text-balance text-fg sm:text-4xl/11"
-            style={{ '--i': 0 } as CSSProperties}
-          >
-            Get early access
+          <h2 className="font-display text-3xl/10 font-medium tracking-[-0.02em] text-balance text-fg sm:text-4xl/11">
+            <Words>Get early access</Words>
           </h2>
           <p
             className="reveal text-base/6 tracking-[0.01em] text-muted [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"

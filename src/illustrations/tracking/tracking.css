@@ -1,0 +1,152 @@
+/*
+ * "Know where your delivery stands.": the tracking card that rides above the
+ * van, and the check over the customer's house. Shared surfaces live in
+ * kit/illustration.css.
+ */
+
+/* The card swings from the van's left to its right as it nears the house. */
+.il-anchor--track {
+  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.il-card--track {
+  width: 15.5em;
+  align-items: center;
+}
+
+.il-card--track .il-card__icon {
+  transition:
+    color 0.4s ease-out,
+    background-color 0.4s ease-out;
+}
+
+.il-card--track[data-step='delivered'] .il-card__icon {
+  color: var(--il-on-teal);
+  background: var(--il-teal-bright);
+}
+
+.il-card--track .il-card__icon svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.il-track {
+  flex: 1;
+  gap: 0.35em;
+}
+
+.il-track__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+.il-track__status {
+  font-family: var(--il-font-display);
+  font-size: 1.12em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.il-card--track:not([data-step='confirmed']) .il-track__status {
+  color: var(--il-teal-bright);
+}
+
+.il-track__eta {
+  font-size: 0.92em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--il-text);
+}
+
+/* Progress: --p (0..1) is written every frame from the van's position. */
+.il-track__bar {
+  --p: 0;
+  position: relative;
+  display: block;
+  height: 0.3em;
+  margin: 0.1em 0.3em 0.05em 0;
+  border-radius: 999px;
+  background: rgb(245 245 245 / 0.12);
+}
+
+.il-track__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p) * 100%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--il-teal), var(--il-teal-bright));
+}
+
+/* The van's position on the bar. */
+.il-track__fill::after {
+  content: '';
+  position: absolute;
+  right: -0.3em;
+  top: 50%;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--il-text);
+  box-shadow: 0 0 0 0.18em rgb(69 204 167 / 0.35);
+  transform: translateY(-50%);
+}
+
+.il-card--track[data-step='confirmed'] .il-track__fill::after {
+  opacity: 0;
+}
+
+/* Delivered: a check over the customer's roof. */
+.il-badge {
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 2.4em;
+  margin-bottom: 0.2em;
+  border-radius: 50%;
+  color: var(--il-on-teal);
+  background: linear-gradient(145deg, var(--il-teal-bright), var(--il-teal));
+  box-shadow:
+    0 0 0 0.35em rgb(69 204 167 / 0.18),
+    0 0 28px -4px rgb(0 224 176 / 0.7);
+  transition:
+    opacity 0.35s ease-out,
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: 50% 100%;
+}
+
+.il-badge svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.il-overlay .il-badge[data-state='hidden'] {
+  transform: translateY(0.4em) scale(0.5);
+}
+
+@container (max-width: 640px) {
+  /* Status, minutes and the bar; the icon and route line make way. */
+  .il-card--track {
+    width: 12em;
+    padding: 0.55em 0.8em;
+  }
+  .il-card--track .il-card__icon {
+    display: none;
+  }
+  .il-track__status {
+    font-size: 1em;
+  }
+  /* Too close to the card at this size; the card says it all. */
+  .il-badge {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .il-anchor--track,
+  .il-card--track .il-card__icon,
+  .il-badge {
+    transition: none;
+  }
+}

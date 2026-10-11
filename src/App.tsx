@@ -1,9 +1,10 @@
-import { About } from './components/About'
+import { AskAnything } from './components/AskAnything'
 import { EarlyAccess } from './components/EarlyAccess'
-import { Faqs } from './components/Faqs'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { Hero } from './components/Hero'
+import { Highlights } from './components/Highlights'
+import { HowItWorks } from './components/HowItWorks'
 
 export default function App() {
   return (
@@ -11,9 +12,10 @@ export default function App() {
       <Header />
       <main>
         <Hero />
-        <About />
+        <HowItWorks />
+        <Highlights />
         <EarlyAccess />
-        <Faqs />
+        <AskAnything />
       </main>
       <Footer />
     </>

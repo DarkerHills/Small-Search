@@ -2,11 +2,13 @@
 // testimonial and the FAQ answers.
 
 export const links = {
-  // Social links used in the footer ("Join the community").
+  // Social links: the icons at the top right of the footer.
   whatsapp: '#',
   x: '#',
-  // "Join the waitlist" (header) and "Join waitlist" (early access) buttons.
+  // "Join the waitlist" (hero) and "Join waitlist" (early access) buttons.
   waitlist: '#',
+  // "Become a logistics partner" (header).
+  partner: '#',
   terms: '#',
   privacy: '#',
   email: 'Smallsearchonline@gmail.com',

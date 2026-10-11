@@ -16,14 +16,27 @@
   --color-on-brand: #030a08;
   --color-star: #0277cc;
   --color-stone: #5c5c5c;
+
+  /* The phone mockups in "How it works" and the "Ask anything" box. */
+  --color-device: #262a29;
+  --color-screen: #0e1110;
+  --color-accent: #40cea6;
+  --color-on-accent: #0b2c25;
+  --color-soft: #b0b0b0;
+  --color-faint: #8d8d8d;
+  --color-signal: #5effaa;
+  --color-on-signal: #06221a;
 }
 
 @layer base {
-  /* One entrance for all text: a short fade up, no blur. */
+  /* One entrance for all text: a short fade up, no blur. Headings arrive word
+     by word, everything else block by block, on the same curve. */
   :root {
     --reveal-duration: 0.6s;
     --reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --reveal-distance: 16px;
+    --stagger: 100ms;
+    --word-stagger: 45ms;
   }
 
   html {
@@ -54,74 +67,10 @@
 }
 
 /*
- * Early access section. The glow sits on a stage: a 520px square anchored to
- * the bottom on phones (so the bright core rises below the text), and the
- * full section from md up, as in the design. The shader itself is static;
- * every bit of motion is CSS on the layers around it.
+ * Early access section: the "Join waitlist" button glows and a green sheen
+ * sweeps across it every few seconds.
  */
 @layer components {
-  .ea-stage {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: 520px;
-    height: 520px;
-    translate: -50% 0;
-  }
-
-  @media (min-width: 48rem) {
-    .ea-stage {
-      inset: 0;
-      width: auto;
-      height: auto;
-      translate: none;
-    }
-  }
-
-  .ea-orb {
-    transform-origin: 50% 86%;
-    translate: var(--drift-x, 0px) var(--drift-y, 0px);
-    transition:
-      transform 1.8s cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 1.4s ease-out,
-      translate 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  [data-reveal='pending'] .ea-orb {
-    transform: translateY(18%) scale(0.8);
-    opacity: 0.35;
-  }
-
-  .ea-orb-core {
-    transform-origin: 50% 86%;
-    animation: ea-breathe 7s ease-in-out infinite alternate;
-  }
-
-  .ea-orb-fallback {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 72%;
-    max-height: 100%;
-    aspect-ratio: 1;
-    translate: -50% -50%;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 50% 96%,
-      #fff 0%,
-      #00ffe1 30%,
-      rgb(69 204 167 / 0.6) 62%,
-      rgb(69 204 167 / 0) 100%
-    );
-  }
-
-  @media (min-width: 48rem) {
-    .ea-orb-fallback {
-      width: auto;
-      height: 72%;
-    }
-  }
-
   .ea-button {
     position: relative;
     overflow: hidden;
@@ -167,30 +116,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ea-orb,
     .ea-button {
       transition: none;
     }
 
-    .ea-orb {
-      translate: none;
-    }
-
-    .ea-orb-core,
     .ea-button::after {
       animation: none;
     }
-  }
-}
-
-@keyframes ea-breathe {
-  from {
-    scale: 1;
-    opacity: 0.9;
-  }
-  to {
-    scale: 1.05;
-    opacity: 1;
   }
 }
 
@@ -201,6 +133,103 @@
   }
   100% {
     translate: 120% 0;
+  }
+}
+
+/*
+ * Footer: a rounded card with a brand glow rising from its lower edge, a live
+ * shader over it (ChromaFlow following the mouse on desktop, Aurora on touch
+ * screens; see Footer.tsx) and the name in huge frosted letters along the
+ * bottom.
+ */
+@layer components {
+  .footer-card {
+    container-type: inline-size;
+  }
+
+  .footer-glow {
+    background:
+      radial-gradient(70% 105% at 90% 120%, rgb(94 255 170 / 0.7), transparent 72%),
+      radial-gradient(65% 95% at 52% 130%, rgb(69 204 167 / 0.55), transparent 72%),
+      radial-gradient(50% 85% at 6% 125%, rgb(2 119 204 / 0.5), transparent 72%);
+  }
+
+  /* The shader adds light over the card rather than covering it. */
+  .footer-shader {
+    opacity: 0;
+    mix-blend-mode: screen;
+    animation: footer-shader-in 1.2s ease-out 0.2s forwards;
+  }
+
+  /* Sized to the card, so the name always runs edge to edge. */
+  .footer-wordmark {
+    position: relative;
+    margin: 3rem 0 -0.06em;
+    font-family: var(--font-display);
+    font-size: 17.2cqw;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    text-align: center;
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .footer-wordmark__base {
+    color: rgb(255 255 255 / 0.06);
+  }
+
+  /* The same letters, blurred and lit from below. */
+  .footer-wordmark__glow {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    background: linear-gradient(to bottom, transparent 28%, rgb(94 255 170 / 0.35) 62%, rgb(214 255 236 / 0.85));
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: blur(0.045em);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footer-shader {
+      animation: none;
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes footer-shader-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Early access section: the city ride fades in over its still once its first
+ * frame is drawn (EarlyAccess.tsx, early-access/cityRide.ts).
+ */
+@layer components {
+  .ride-host {
+    pointer-events: none;
+  }
+
+  .ride-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 0.9s ease-out;
+  }
+
+  .ride-host[data-live] .ride-canvas {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ride-canvas {
+      transition: none;
+    }
   }
 }
 
@@ -301,14 +330,74 @@
   }
 }
 
-/* Scroll-in reveal used by every section (see useReveal). Text waiting below
-   the fold stays faintly visible, so nothing is ever blank. */
+/* "Ask anything": the assistant's orb (AskOrb.tsx draws the smoky glass in
+   WebGL). While the question box has focus (data-active) it grows from its
+   base, so the text below never moves. */
 @layer components {
-  .reveal {
+  .ask-orb {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    transition: scale 0.7s cubic-bezier(0.34, 1.45, 0.64, 1);
+  }
+
+  .ask-orb[data-active] {
+    scale: 1.6;
+  }
+
+  /* 2.5× the orb, so its glow has room; the sphere is the middle 40%. */
+  .ask-orb__canvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 250%;
+    height: 250%;
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  /* Without WebGL: a lit sphere in CSS. */
+  .ask-orb__fallback {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 85%, #5effaa, #45cca7 30%, #0277cc 70%, #013b65);
+    box-shadow:
+      0 10px 28px -6px rgb(94 255 170 / 0.55),
+      inset 0 2px 6px rgb(255 255 255 / 0.35);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ask-orb {
+      transition: none;
+    }
+  }
+}
+
+/* "How it works": each step's glow fades out at its top and bottom so the
+   steps run into each other and into the page. */
+@layer components {
+  .step-backdrop {
+    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  }
+}
+
+/* Scroll-in reveal used by every section (see useReveal). Text waiting below
+   the fold stays faintly visible, so nothing is ever blank. `--i` staggers
+   blocks within a section; headings split into words (see Words.tsx) follow
+   one another by `--w`. */
+@layer components {
+  .reveal,
+  .word {
     transition:
       opacity var(--reveal-duration) ease-out,
-      translate var(--reveal-duration) var(--reveal-ease);
-    transition-delay: calc(var(--i, 0) * 100ms);
+      translate var(--reveal-duration) var(--reveal-ease),
+      scale var(--reveal-duration) var(--reveal-ease);
+    transition-delay: calc(var(--i, 0) * var(--stagger) + var(--w, 0) * var(--word-stagger));
+  }
+
+  .word {
+    display: inline-block;
   }
 
   [data-reveal='pending'] .reveal {
@@ -316,10 +405,166 @@
     translate: 0 var(--reveal-distance);
   }
 
+  [data-reveal='pending'] .word {
+    opacity: 0.2;
+    translate: 0 0.35em;
+  }
+
+  /* Pictures, phones and illustrations also settle up from slightly smaller. */
+  [data-reveal='pending'] .reveal-media {
+    scale: 0.96;
+  }
+
+  /* Headings shown on load (the hero) play the same entrance straight away. */
+  .words-in .word {
+    animation: rise-in var(--reveal-duration) var(--reveal-ease) both;
+    animation-delay: calc(var(--d, 0s) + var(--w, 0) * var(--word-stagger));
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .reveal {
+    .reveal,
+    .word {
       transition: none;
     }
+
+    .words-in .word {
+      animation: none;
+    }
+  }
+}
+
+/* Ambient motion: slow enough to notice only as a sense of life. */
+@layer components {
+  /* The header bar settles in on load. */
+  .header-in {
+    animation: drop-in var(--reveal-duration) var(--reveal-ease) both;
+  }
+
+  /* The testimonial's stars pop in one by one after the quote. */
+  .star-pop {
+    animation: star-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation-delay: calc(var(--d, 0s) + var(--w, 0) * 70ms);
+  }
+
+  /* The phones in "How it works" float, each on its own beat. */
+  .phone-float {
+    animation: float 8s ease-in-out infinite;
+  }
+
+  /* The glows behind the steps drift. */
+  .step-drift {
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+
+  /* The city behind "Get early access" slowly pushes in and out. */
+  .ken-burns {
+    animation: ken-burns 28s ease-in-out infinite alternate;
+  }
+
+  /* Tracking screen: the travelled part of the route draws in, and the rider's position pulses. */
+  .map-route {
+    transition: stroke-dashoffset 1.4s var(--reveal-ease) 0.5s;
+  }
+
+  [data-reveal='pending'] .map-route {
+    stroke-dashoffset: 58;
+  }
+
+  .map-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: map-pulse 2.2s ease-out infinite;
+  }
+
+  /* A new question and its answer slide into the conversation. */
+  .chat-in {
+    animation: rise-in 0.45s var(--reveal-ease) both;
+    animation-delay: var(--d, 0s);
+  }
+
+  /* Text links: an underline sweeps in from the left. */
+  .link-sweep {
+    background: linear-gradient(currentColor, currentColor) left bottom / 0% 1px no-repeat;
+    transition:
+      color 0.2s,
+      background-size 0.35s var(--reveal-ease);
+  }
+
+  .link-sweep:hover {
+    background-size: 100% 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .header-in,
+    .star-pop,
+    .phone-float,
+    .step-drift,
+    .ken-burns,
+    .map-pulse,
+    .chat-in {
+      animation: none;
+    }
+
+    .map-route,
+    .link-sweep {
+      transition: none;
+    }
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+@keyframes star-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+@keyframes drift {
+  from {
+    scale: 1;
+    translate: -3% -2%;
+  }
+  to {
+    scale: 1.08;
+    translate: 3% 2%;
+  }
+}
+
+@keyframes ken-burns {
+  from {
+    scale: 1.02;
+  }
+  to {
+    scale: 1.1;
+    translate: -1% -1%;
+  }
+}
+
+@keyframes map-pulse {
+  from {
+    opacity: 0.9;
+    scale: 0.6;
+  }
+  to {
+    opacity: 0;
+    scale: 1.9;
   }
 }
 
