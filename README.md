@@ -75,11 +75,10 @@ Every section uses the same entrance, set by the tokens at the top of `src/index
 A rounded card (`src/components/Footer.tsx`) with the name and tagline, the social icons, "Company" and "Legal"
 links, and "SmallSearch" in huge frosted letters along the bottom, lit by a brand glow from below.
 
-- **Live glow:** on screens with a mouse, ChromaFlow (`ChromaFlowBackground.tsx`) leaves a trail of liquid colour
-  behind the pointer; on touch screens, Aurora (`AuroraBackground.tsx`) drifts slowly. Both come from the
-  `shaders` package, need WebGPU and load as the footer nears the screen.
-- **Fallbacks:** without WebGPU, or for reduced motion, the static glow (`.footer-glow` in `src/index.css`) shows
-  on its own.
+- **Glow:** no background glow, so the text stays easy to read. On screens with a mouse, ChromaFlow
+  (`ChromaFlowBackground.tsx`, from the `shaders` package) leaves a trail of liquid colour behind the pointer;
+  it needs WebGPU and loads as the footer nears the screen. The wordmark's light slowly swells and dims (still
+  for reduced motion).
 - **Links:** "Contact" opens an email to `links.email`, "FAQs" goes to the "Ask anything" section, and the legal
   links use `links.terms` and `links.privacy` in `src/content.ts`.
 

@@ -2,7 +2,7 @@ import { ChromaFlow, Shader } from 'shaders/react'
 
 // Loaded on demand by the footer on screens with a mouse: liquid colour that
 // follows the pointer. Needs WebGPU; reports back through onUnavailable (no
-// WebGPU, or the GPU device was lost) so the footer keeps its static glow.
+// WebGPU, or the GPU device was lost), in which case the footer has no live glow.
 export default function ChromaFlowBackground({ onUnavailable }: { onUnavailable: () => void }) {
   return (
     <Shader disableTelemetry className="absolute inset-0" onUnavailable={onUnavailable}>

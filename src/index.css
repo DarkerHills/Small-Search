@@ -147,13 +147,6 @@
     container-type: inline-size;
   }
 
-  .footer-glow {
-    background:
-      radial-gradient(70% 105% at 90% 120%, rgb(94 255 170 / 0.7), transparent 72%),
-      radial-gradient(65% 95% at 52% 130%, rgb(69 204 167 / 0.55), transparent 72%),
-      radial-gradient(50% 85% at 6% 125%, rgb(2 119 204 / 0.5), transparent 72%);
-  }
-
   /* The shader adds light over the card rather than covering it. */
   .footer-shader {
     opacity: 0;
@@ -189,12 +182,18 @@
     -webkit-background-clip: text;
     background-clip: text;
     filter: blur(0.045em);
+    /* The light in the letters swells and dims slowly. */
+    animation: wordmark-glow 7s ease-in-out infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .footer-shader {
       animation: none;
       opacity: 1;
+    }
+
+    .footer-wordmark__glow {
+      animation: none;
     }
   }
 }
@@ -430,6 +429,16 @@
     .words-in .word {
       animation: none;
     }
+  }
+}
+
+@keyframes wordmark-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
   }
 }
 

@@ -5,58 +5,55 @@ import { SocialLinks } from './Social'
 import { useReveal } from './useReveal'
 
 const ChromaFlowBackground = lazy(() => import('./ChromaFlowBackground'))
-const AuroraBackground = lazy(() => import('./AuroraBackground'))
 
 const heading = 'font-display text-sm/5 font-semibold text-white/50'
 // Padded to a comfortable tap height; the lists' gap is tightened to match.
 const link = 'link-sweep inline-block py-1 text-[15px]/6 text-white hover:text-brand'
 const at = (i: number) => ({ '--i': i }) as CSSProperties
 
-type Glow = 'static' | 'flow' | 'aurora'
-
 /**
- * The footer's live glow: liquid colour that follows the mouse where there is
- * one, a slow aurora on touch screens. Both need WebGPU and load as the footer
- * nears the screen; without them (or for reduced motion) the static glow
- * underneath is all there is.
+ * Where there is a mouse, liquid colour that follows it is the footer's glow.
+ * Needs WebGPU and loads as the footer nears the screen; not for reduced
+ * motion.
  */
-function useFooterGlow(ref: RefObject<HTMLElement | null>) {
-  const [glow, setGlow] = useState<Glow>('static')
+function useMouseFlow(ref: RefObject<HTMLElement | null>) {
+  const [flow, setFlow] = useState(false)
   useEffect(() => {
     const el = ref.current
-    if (!el || !('gpu' in navigator) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (
+      !el ||
+      !('gpu' in navigator) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    )
+      return
     const near = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         near.disconnect()
-        setGlow(window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'flow' : 'aurora')
+        setFlow(true)
       },
       { rootMargin: '400px 0px' },
     )
     near.observe(el)
     return () => near.disconnect()
   }, [ref])
-  return [glow, () => setGlow('static')] as const
+  return [flow, () => setFlow(false)] as const
 }
 
 export function Footer() {
   const ref = useRef<HTMLElement>(null)
   const reveal = useReveal(ref)
-  const [glow, unavailable] = useFooterGlow(ref)
+  const [flow, unavailable] = useMouseFlow(ref)
 
   return (
     <footer ref={ref} data-reveal={reveal} className="px-3 pb-3 sm:px-4 sm:pb-4">
       <div className="footer-card relative isolate overflow-hidden rounded-[28px] border border-white/8 bg-surface">
-        {/* A soft glow rising from the lower right; the live shader plays over it. */}
-        <div aria-hidden="true" className="footer-glow absolute inset-0 -z-10" />
-        {glow !== 'static' && (
+        {/* No background glow, for legibility; on desktop, liquid colour follows the mouse. */}
+        {flow && (
           <div aria-hidden="true" className="footer-shader absolute inset-0 -z-10">
             <Suspense fallback={null}>
-              {glow === 'flow' ? (
-                <ChromaFlowBackground onUnavailable={unavailable} />
-              ) : (
-                <AuroraBackground onUnavailable={unavailable} />
-              )}
+              <ChromaFlowBackground onUnavailable={unavailable} />
             </Suspense>
           </div>
         )}
